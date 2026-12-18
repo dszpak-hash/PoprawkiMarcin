@@ -575,7 +575,7 @@ function cmTime(c){return new Date(c.at||0).toLocaleString('pl-PL',{day:'numeric
 async function drawComments(){const id=cur,L=id?cmFor(id):[],hadFocus=document.activeElement?.classList?.contains('rtx');
  $('cmN').textContent=L.length?`(${L.length})`:'';
  $('cmAdd').hidden=ro||!id||!db;if(!$('cmName').value){let nm=me?.name||'';try{nm=localStorage.getItem('myName')||nm}catch{}$('cmName').value=nm}$('cmWho').hidden=!!(me&&me.email)||ro||!id||!db;
- $('cmHint').textContent=!id?'Zapisz zadanie, żeby dodać komentarz.':(ro||!db)?'Żeby komentować, zaloguj się (przycisk Zaloguj na górze).':'';
+ $('cmHint').textContent=!id?'Zapisz zadanie, żeby dodać komentarz.':(ro||!db)?'Żeby komentować, zaloguj się (przycisk Zaloguj na górze).':'Druga strona dostanie powiadomienie mailem (sprawdzane co godzinę, 9–20).';
  const ids=new Set(L.map(c=>c.id)),tops=L.filter(c=>!c.parent||!ids.has(c.parent)),can=!ro&&!!db;
  if(replyTo&&!tops.some(t=>t.id===replyTo)){replyTo=null;replyDraft=''}
  const one=(c,top)=>`<li data-cid="${esc(c.id)}"><div class="cmh"><b class="nm"></b><span>${esc(cmTime(c))}</span>${can?`<span class="cma"><button type="button" class="rp" data-crep="${esc(top.id)}" data-who="${esc(c.id)}">Odpowiedz</button><button type="button" data-cdel="${esc(c.id)}">Usuń</button></span>`:''}</div><div class="cmt"></div>`;
