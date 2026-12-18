@@ -374,8 +374,8 @@ function taskMsg(t){const dd=t.due?fmtD(t.due,1)+(isLate(t)?' (PO TERMINIE)':'')
 function report(){const o=tasks.filter(t=>t.status!=='done');const late=o.filter(isLate).length;
  const out=[`Hej ${cfg.name||''}! Stan poprawek na ${fmtD(today(),1)}.`,`Otwarte: ${o.length} · po terminie: ${late} · do weryfikacji: ${o.filter(t=>t.status==='review').length}`];
  [...cfg.apps.map((a,i)=>i),-1].forEach(i=>{const L=o.filter(t=>t.app===i).sort(sorter);if(!L.length)return;out.push('',`== ${appName(i)} ==`);
-  L.forEach(t=>{const d=t.dod||[];out.push(`${t.ref?t.ref+' | ':''}${t.prio} | ${tyName(t)} | ${t.title} | ${t.due?fmtD(t.due):'bez ddl'}${isLate(t)?' – PO TERMINIE':''} | ${ST[t.status]} | DoD ${d.filter(x=>x.ok).length}/${d.length}`)})});
- if(!o.length)out.push('','Wszystko zamknięte.');return out.join('\n')}
+  L.forEach(t=>{const d=t.dod||[];out.push(`${t.ref?t.ref+' | ':''}${t.prio} | ${tyName(t)} | ${t.title} | ${t.due?fmtD(t.due):t.type==='bug'?'ASAP — na już':'bez ddl'}${isLate(t)?' – PO TERMINIE':''} | ${ST[t.status]} | DoD ${d.filter(x=>x.ok).length}/${d.length}`)})});
+ if(!o.length)out.push('','Wszystko zamknięte.');else out.push('','Wszystkie zadania i odklikiwanie: '+((typeof APPCFG!=='undefined'&&APPCFG.appUrl)||location.origin+location.pathname));return out.join('\n')}
 function openSend(sub,body,tid,to,kind){sendTid=tid;sendKind=kind||'';prevBody=null;$('sUndo').hidden=true;$('sSub').value=sub;$('sBody').value=body;$('sToE').value=to??cfg.email??'';
  $('sTo').textContent=`WhatsApp: ${cfg.phone?(cfg.name||'koder')+' '+cfg.phone:'wybierzesz kontakt w WhatsApp'}`;
  sMsg('');upWa();upMail();$('dS').showModal()}
