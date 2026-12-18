@@ -358,14 +358,19 @@ function openEd(id){cur=id;const t=id?tasks.find(x=>x.id===id):{title:'',app:fAp
  $('eT').value=t.title||'';edApp=t.app??0;edTy=TY[t.type]?t.type:'zmiana';drawChips();$('eP').value=t.prio||'P2';$('eD').value=t.due||'';$('eS').value=t.status||'todo';$('eDesc').value=t.desc||'';$('eDodNew').value='';
  $('eDel').hidden=!id;drawDod();$('dE').querySelectorAll('input,textarea,select,.db button').forEach(e=>e.disabled=ro);$('dE').querySelector('.df').hidden=ro;$('eHd').textContent=ro?'Podgląd zadania':$('eHd').textContent;$('dE').showModal();drawComments();if(!id&&!ro)$('eT').focus()}
 function drawDod(){$('eDod').innerHTML=edDod.map((x,i)=>`<li><input type="checkbox" data-i="${i}" aria-label="Spełnione"${x.ok?' checked':''}><input class="dt" data-i="${i}" value="${esc(x.t)}" aria-label="Kryterium ${i+1}"><button type="button" data-x="${i}" aria-label="Usuń kryterium">×</button></li>`).join('')}
+function nextRef(app){const own=tasks.filter(t=>String(t.app)===String(app)&&/^[A-Z]{2,4}-\d+$/.test(t.ref||''));
+ const DEF={'0':'AI','1':'PT','2':'PM','3':'DM','-1':'KS'};let px=DEF[String(app)];
+ if(own.length){const c={};own.forEach(t=>{const p=t.ref.split('-')[0];c[p]=(c[p]||0)+1});px=Object.keys(c).sort((a,b)=>c[b]-c[a])[0]}
+ if(!px)px=(appName(app).match(/[A-Za-zÀ-ž]/g)||['T','K']).slice(0,2).join('').toUpperCase();
+ const n=Math.max(0,...tasks.filter(t=>(t.ref||'').startsWith(px+'-')).map(t=>+t.ref.split('-')[1]||0))+1;return px+'-'+String(n).padStart(2,'0')}
 function collect(){const base=cur?tasks.find(x=>x.id===cur):null;
- return {...(base||{}),id:cur||uid(),title:$('eT').value.trim(),app:edApp,type:edTy,prio:$('eP').value,due:$('eD').value,status:$('eS').value,desc:$('eDesc').value.trim(),dod:edDod.filter(x=>x.t.trim()).map(x=>({t:x.t.trim(),ok:!!x.ok})),created:base?.created||Date.now(),src:base?.src||'ręcznie'}}
+ return {...(base||{}),ref:base?.ref||nextRef(edApp),id:cur||uid(),title:$('eT').value.trim(),app:edApp,type:edTy,prio:$('eP').value,due:$('eD').value,status:$('eS').value,desc:$('eDesc').value.trim(),dod:edDod.filter(x=>x.t.trim()).map(x=>({t:x.t.trim(),ok:!!x.ok})),created:base?.created||Date.now(),src:base?.src||'ręcznie'}}
 async function edSave(){const t=collect();if(!t.title){$('eT').focus();toast('Wpisz, co trzeba zmienić');return null}
  if(await saveTask(t)){cur=t.id;$('eDel').hidden=false;drawComments();return t}return null}
 
 // --- messages
 function taskMsg(t){const dd=t.due?fmtD(t.due,1)+(isLate(t)?' (PO TERMINIE)':''):t.type==='bug'?'ASAP — na już':'brak';const dod=t.dod||[];
- return [`${t.ref?t.ref+' ':''}[${appName(t.app)}] ${tyName(t)}: ${t.title}`,`Priorytet: ${t.prio} – ${PR[t.prio]}`,`Deadline: ${dd}`,`Status: ${ST[t.status]}`,t.desc?'\nJak jest teraz:\n'+t.desc:'',dod.length?'\nCo oczekujemy (DoD):\n'+dod.map(x=>(x.ok?'[x] ':'[ ] ')+x.t).join('\n'):''].filter(Boolean).join('\n')}
+ return [`${t.ref?t.ref+' ':''}[${appName(t.app)}] ${tyName(t)}: ${t.title}`,`Priorytet: ${t.prio} – ${PR[t.prio]}`,`Deadline: ${dd}`,`Status: ${ST[t.status]}`,t.desc?'\nJak jest teraz:\n'+t.desc:'',dod.length?'\nCo oczekujemy (DoD):\n'+dod.map(x=>(x.ok?'[x] ':'[ ] ')+x.t).join('\n'):'','\nLink do zadania (tu odklikujesz zrobione punkty): '+((typeof APPCFG!=='undefined'&&APPCFG.appUrl)||location.origin+location.pathname)+'#t-'+t.id].filter(Boolean).join('\n')}
 function report(){const o=tasks.filter(t=>t.status!=='done');const late=o.filter(isLate).length;
  const out=[`Hej ${cfg.name||''}! Stan poprawek na ${fmtD(today(),1)}.`,`Otwarte: ${o.length} · po terminie: ${late} · do weryfikacji: ${o.filter(t=>t.status==='review').length}`];
  [...cfg.apps.map((a,i)=>i),-1].forEach(i=>{const L=o.filter(t=>t.app===i).sort(sorter);if(!L.length)return;out.push('',`== ${appName(i)} ==`);
@@ -578,13 +583,13 @@ $('cmList').addEventListener('click',async e=>{const b=e.target.closest('[data-c
 let ro=true,me=null,isEditor=false,projDetails={},projCur=null,projWatch=false;
 const APPCFG=window.APP_CONFIG||{};
 const sb=(window.supabase&&APPCFG.supabaseUrl&&!/TWOJ/i.test(APPCFG.supabaseUrl+APPCFG.supabaseAnonKey))?window.supabase.createClient(APPCFG.supabaseUrl,APPCFG.supabaseAnonKey):null;
-function mkDb(){const snap=rows=>({docs:rows.map(r=>({id:r.id,data:()=>r.data})),metadata:{fromCache:false}}),chans={};
+function mkDb(){const snap=rows=>({docs:rows.map(r=>({id:r.id,data:()=>r.data})),metadata:{fromCache:false}}),chans={},loaders={},refresh=c=>{try{loaders[c]&&loaders[c]()}catch{}};
  const watch=(key,table,filter,fn)=>{try{chans[key]&&sb.removeChannel(chans[key])}catch{}let t=null;chans[key]=sb.channel(key).on('postgres_changes',{event:'*',schema:'public',table,...(filter?{filter}:{})},()=>{clearTimeout(t);t=setTimeout(fn,150)}).subscribe()};
- return{collection(c){return{onSnapshot(cb,err){const load=async()=>{const {data,error}=await sb.from(c).select('id,data');if(error){err&&err(error);return}cb(snap(data||[]))};load();watch('c-'+c,c,null,load);return()=>{}}}},
+ return{collection(c){return{onSnapshot(cb,err){const load=async()=>{const {data,error}=await sb.from(c).select('id,data');if(error){err&&err(error);return}cb(snap(data||[]))};loaders[c]=load;load();watch('c-'+c,c,null,load);return()=>{}}}},
   doc(p){const [c,id]=p.split('/');return{
-   async set(v){const {error}=await sb.from(c).upsert({id,data:v});if(error)throw error},
-   async update(v){const {data:r,error:e}=await sb.from(c).select('data').eq('id',id).single();if(e)throw e;const {error}=await sb.from(c).update({data:{...r.data,...v}}).eq('id',id);if(error)throw error},
-   async delete(){const {error}=await sb.from(c).delete().eq('id',id);if(error)throw error},
+   async set(v){const {error}=await sb.from(c).upsert({id,data:v});if(error)throw error;refresh(c)},
+   async update(v){const {data:r,error:e}=await sb.from(c).select('data').eq('id',id).single();if(e)throw e;const {error}=await sb.from(c).update({data:{...r.data,...v}}).eq('id',id);if(error)throw error;refresh(c)},
+   async delete(){const {error}=await sb.from(c).delete().eq('id',id);if(error)throw error;refresh(c)},
    onSnapshot(cb,err){const load=async()=>{const {data,error}=await sb.from(c).select('data').eq('id',id).maybeSingle();if(error){err&&err(error);return}cb({exists:!!data,data:()=>data&&data.data})};load();watch('d-'+p,c,'id=eq.'+id,load);return()=>{}}}}}}
 async function loadProjects(){const {data,error}=await sb.from('projects').select('id,position,name').order('position');
  if(!error&&data&&data.length){const a=[];data.forEach(p=>{a[p.id]=p.name});cfg.apps=Array.from(a,(x,i)=>x||('Tool '+(i+1)))}
