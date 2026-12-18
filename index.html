@@ -433,7 +433,7 @@ $('eDodAdd').addEventListener('click',addDod);
 $('eDodNew').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addDod()}});
 $('eSave').addEventListener('click',async()=>{if(await edSave()){$('dE').close();toast('Zapisano')}});
 $('eDel').addEventListener('click',async()=>{if(!cur)return;const b=$('eDel');if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Na pewno usunąć?';setTimeout(()=>{b.dataset.arm='';b.textContent='Usuń'},3000);return}
- b.dataset.arm='';b.textContent='Usuń';await delTask(cur);$('dE').close();toast('Usunięto')});
+ b.dataset.arm='';b.textContent='Usuń';const gone=cur,cms=cmFor(gone);await delTask(gone);if(db)for(const c of cms){try{await db.doc('comments/'+c.id).delete()}catch{}}$('dE').close();toast('Usunięto')});
 $('eSend').addEventListener('click',async()=>{const t=await edSave();if(!t)return;$('dE').close();openSend(`${t.ref?t.ref+' ':''}[${appName(t.app)}] ${t.prio} ${tyName(t)}: ${t.title}`,taskMsg(t),t.id)});
 $('bRep').addEventListener('click',()=>openSend(`Poprawki – stan na ${fmtD(today(),1)}`,report(),null));
 $('sBody').addEventListener('input',upWa);
