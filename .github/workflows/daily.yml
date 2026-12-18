@@ -1,0 +1,24 @@
+name: Poranny mail do kodera
+
+on:
+  schedule:
+    - cron: '47 6 * * *'   # 7:47 czasu polskiego zimą (8:47 latem) — GitHub liczy w UTC
+  workflow_dispatch: {}     # ręczne uruchomienie: zakładka Actions → Run workflow
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - run: node scripts/digest.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          CODER_EMAIL: ${{ vars.CODER_EMAIL }}
+          APP_URL: ${{ vars.APP_URL }}

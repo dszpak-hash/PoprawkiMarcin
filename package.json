@@ -1,0 +1,14 @@
+{
+  "name": "poprawki-bmi",
+  "private": true,
+  "type": "module",
+  "description": "Poprawki i koszty tooli BMI — aplikacja webowa (GitHub Pages + Supabase) i automaty mailowe (GitHub Actions)",
+  "scripts": {
+    "digest": "node scripts/digest.mjs",
+    "watch": "node scripts/watch.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
+    "nodemailer": "^6.9.16"
+  }
+}

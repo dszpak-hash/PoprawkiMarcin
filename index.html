@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Toole — poprawki i koszty</title>
+<meta name="claude:search" content="Lista zgłoszeń poprawek do kilku narzędzi, prowadzona razem z programistą. Każde zgłoszenie ma wybrany tool, typ zmiany, priorytet, deadline, status i checklistę tego, czego oczekujemy. Zgłoszenie lub raport można wysłać mailem przez Gmail albo otworzyć gotowe w WhatsApp, a wklejone wiadomości z czatu rozbić na zgłoszenia. Druga zakładka zbiera godziny programisty i koszty (hosting, scrapery, API) per narzędzie i miesiąc, z gotowym mailem z podsumowaniem. Przypomina backlog w stylu Jira połączony z prostym rejestrem kosztów.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eceef4,#0e131e);--sf:light-dark(#ffffff,#171e2d);--ink:light-dark(#141b2d,#e8ecf6);--mute:light-dark(#5c6579,#97a1b8);--line:light-dark(#d9dde8,#273047);--pri:light-dark(#3346f0,#8391ff);--priInk:light-dark(#ffffff,#0e131e);--hd:light-dark(#141b2d,#080c15);--hdInk:#eef1fa;--hdMute:#9aa3bd;--p0:#e5484d;--p1:#e7861a;--p2:#3d7bf7;--p3:#8a94a8;--ok:light-dark(#178a55,#4cc38a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button,.btn{cursor:pointer;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--sf);color:var(--ink);padding:0 14px;font-weight:600;font-size:15px;line-height:1.2;display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none}
+button:hover,.btn:hover{border-color:var(--ink)}
+button.pri,.btn.pri{background:var(--pri);border-color:var(--pri);color:var(--priInk)}button.pri:hover{filter:brightness(1.08)}
+button:disabled{opacity:.5;cursor:wait}
+input,select,textarea{font-size:16px;min-height:44px;border:1.5px solid var(--line);border-radius:12px;background:var(--sf);padding:8px 12px;width:100%}
+textarea{resize:vertical;line-height:1.45}
+label{font-size:13px;font-weight:600;color:var(--mute);display:block;margin-bottom:4px}
+:focus-visible{outline:3px solid var(--pri);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.hd{background:var(--hd);color:var(--hdInk);padding:20px 0 18px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+h1{margin:0;font-size:clamp(34px,7vw,52px);line-height:1;font-weight:800;letter-spacing:-.025em}
+.sub{margin:8px 0 0;color:var(--hdMute);font-size:13px}
+.hd button{background:transparent;color:var(--hdInk);border-color:#ffffff33}.hd button:hover{border-color:var(--hdInk)}
+.views{display:flex;background:#ffffff14;border-radius:14px;padding:4px;margin-top:18px;gap:4px;max-width:440px}
+.views button{flex:1;border:0;min-height:40px;border-radius:10px;color:var(--hdMute)}
+.views button[aria-selected=true]{background:var(--hdInk);color:#141b2d}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:18px;border-top:1px solid #ffffff22}
+.stat{padding:12px 12px 0 0}
+.stat b{display:block;font-size:clamp(30px,7vw,42px);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--hdMute)}
+.stat.hot b{color:#ff6b70}.stat.warm b{color:#ffb054}.stat b.z{color:#5d6680}
+@media(max-width:480px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.bar{display:flex;flex-direction:column;gap:10px;padding-top:10px;padding-bottom:10px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tabs button{flex:none;border-radius:99px;min-height:40px;font-size:14px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tabs .kt{border-style:dashed}.tabs .kt[aria-pressed=true]{background:var(--pri);border:1.5px solid var(--pri);color:var(--priInk)}
+.tabs small{margin-left:7px;opacity:.6;font-variant-numeric:tabular-nums;font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px}.row>select{flex:0 1 190px}.row>input{flex:1 1 200px}
+.acts{display:flex;gap:8px;max-width:640px}.acts button{flex:1}
+.hb{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.pc{background:var(--sf);border-radius:14px;padding:16px;margin-bottom:12px}.pch{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}.pch h2{margin:0;font-size:20px;font-weight:800}
+.pdl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin:0}.pdl dt{font-size:12px;color:var(--mute);font-weight:600}.pdl dd{margin:0;overflow-wrap:anywhere}.pdl a{color:var(--pri)}.pn{margin:12px 0 0;white-space:pre-wrap;color:var(--mute);font-size:14px}
+@media(max-width:700px){.acts{position:fixed;left:0;right:0;bottom:0;z-index:5;max-width:none;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--bg) 86%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:1px solid var(--line)}.acts button{font-size:14px;padding:4px 8px}body{padding-bottom:84px}}
+
+main{padding-bottom:48px}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:12px}
+.tk{--pc:var(--p2);display:flex;background:var(--sf);border-radius:14px;cursor:pointer;position:relative}
+.tk.p-P0{--pc:var(--p0)}.tk.p-P1{--pc:var(--p1)}.tk.p-P3{--pc:var(--p3)}.tk.done{--pc:var(--line)}
+.tk:hover{box-shadow:0 0 0 1.5px var(--ink)}
+.stub{flex:0 0 60px;background:var(--pc);color:#fff;border-radius:14px 0 0 14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:12px 4px}
+.stub b{font-size:24px;font-weight:800;line-height:1}
+.stub span{font-size:11px;font-weight:600;opacity:.92;text-align:center;line-height:1.1}
+.tk.done .stub{color:var(--mute)}
+.tb{flex:1;padding:12px 14px 12px 16px;display:flex;flex-direction:column;gap:6px;border-left:2px dashed var(--bg);position:relative}
+.tb::before,.tb::after{content:"";position:absolute;left:-10px;width:18px;height:18px;border-radius:50%;background:var(--bg)}
+.tb::before{top:-9px}.tb::after{bottom:-9px}
+.tm{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:13px}
+.tool{font-weight:700}.ref{font-weight:800;color:var(--pc);font-variant-numeric:tabular-nums}.tk.done .ref{color:var(--mute)}
+.type{padding:1px 9px;border-radius:99px;background:var(--bg);color:var(--mute);font-weight:600;font-size:12px}
+.type.t-bug{color:var(--p0)}.type.t-nowa{color:var(--pri)}
+.due{margin-left:auto;color:var(--mute);font-variant-numeric:tabular-nums}.due.soon{color:var(--p1);font-weight:700}.due.late{color:var(--p0);font-weight:800}
+.tk h3{margin:0;font-size:17px;line-height:1.3;font-weight:700}
+.tk.done h3{text-decoration:line-through;color:var(--mute)}
+.foot{display:flex;align-items:center;gap:10px;margin-top:2px}
+.dod{font-size:12px;color:var(--mute);flex:none;font-variant-numeric:tabular-nums}
+.meter{flex:1;height:5px;border-radius:9px;background:var(--bg);overflow:hidden}.meter i{display:block;height:100%;background:var(--ok)}
+.foot select{flex:0 0 152px;min-height:38px;font-size:14px;padding:4px 8px;background:var(--bg);border-color:transparent}
+.sent{font-size:12px;color:var(--mute)}
+.empty{grid-column:1/-1;text-align:center;color:var(--mute);padding:48px 16px;border:2px dashed var(--line);border-radius:14px;margin:0}
+
+.sum{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:14px;align-items:start}
+.rc{background:var(--sf);padding:18px 18px 26px;border-radius:14px 14px 0 0;-webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/16px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/16px 100%}
+.rc h3{margin:0;font-size:15px;font-weight:700;color:var(--mute)}
+.rc .big span{display:block}
+.rc .big{display:block;font-size:clamp(24px,6.5vw,28px);font-weight:800;line-height:1.15;margin:4px 0 12px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.rc ul{list-style:none;margin:0;padding:0;font-size:14px}
+.rc li{display:flex;align-items:baseline;gap:6px;padding:4px 0}
+.rc li i{flex:1;border-bottom:2px dotted var(--line);transform:translateY(-4px)}
+.rc li span:last-child{font-variant-numeric:tabular-nums;font-weight:600}
+.rc.all{background:var(--hd);color:var(--hdInk)}.rc.all h3,.rc.all .hint{color:var(--hdMute)}.rc.all li i{border-color:#ffffff33}
+.h2{font-size:20px;font-weight:800;margin:28px 0 10px}
+.ag{margin:22px 0 10px;font-size:15px;font-weight:700;color:var(--mute)}.ag:first-child{margin-top:4px}
+#alist .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:12px}
+#clist{background:var(--sf);border-radius:14px;overflow:hidden}
+.ce{display:flex;gap:12px;align-items:center;padding:12px 14px;border-top:1px solid var(--line);cursor:pointer;min-height:56px}.ce:first-child{border-top:0}.ce:hover{background:var(--bg)}
+.cd{flex:0 0 76px;font-size:13px;color:var(--mute)}.ct{flex:1}.ct b{display:block;font-size:15px}.ct small{color:var(--mute);font-size:13px}.cv{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+dialog{background:var(--sf);color:var(--ink);border:0;border-radius:20px;padding:0;width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;box-shadow:0 24px 70px #0006}
+dialog::backdrop{background:#0b1020a8}
+@media(max-width:700px){dialog{width:100vw;max-width:100vw;margin:auto 0 0;border-radius:20px 20px 0 0;max-height:94dvh}}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--sf);z-index:2}
+.dh h2{margin:0;font-size:20px;font-weight:800}
+.x{border:0;font-size:26px;padding:0 10px;background:transparent}
+.db{padding:16px;display:flex;flex-direction:column;gap:14px}
+.df{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--sf);z-index:2}
+.df .sp{flex:1}
+.g4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border-radius:99px;min-height:40px;font-size:14px}
+.chips button[aria-checked=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#eDod,#iRes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+#eDod li{display:flex;gap:8px;align-items:center}
+#eDod input[type=checkbox],#iRes input[type=checkbox],.chk input{width:24px;min-height:24px;flex:none;accent-color:var(--pri)}
+#eDod button{border:0;flex:none;padding:0 10px;font-size:20px;background:transparent}
+.add{display:flex;gap:8px;margin-top:6px}.add input{flex:1}
+.msg{font-size:14px;min-height:1.2em;margin:0}.msg.err{color:var(--p0);font-weight:700}
+.to,.hint{font-size:13px;color:var(--mute);margin:0}
+#iRes li{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line);border-radius:12px;padding:10px}
+#iRes b{display:block;font-size:15px}#iRes span{font-size:13px;color:var(--mute)}
+.chk{display:flex;gap:10px;align-items:center;font-size:15px;font-weight:400;color:var(--ink)}
+#cmList{list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:8px}
+#cmList li{background:var(--bg);border-radius:12px;padding:10px 12px}
+.cmh{display:flex;gap:8px;align-items:baseline;font-size:13px;color:var(--mute);margin-bottom:2px}.cmh b{color:var(--ink);font-size:14px}
+.cmh button{margin-left:auto;min-height:32px;border:0;background:transparent;font-size:13px;color:var(--mute);padding:0 6px}
+.cmt{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}
+.cmAdd{display:flex;flex-direction:column;gap:8px}.cmAdd button{align-self:flex-start}
+.cmc{font-size:12px;color:var(--mute);flex:none;font-variant-numeric:tabular-nums}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:calc(100vw - 32px);z-index:20}
+#toast.on{opacity:1}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+</head>
+<body>
+
+<header class="hd"><div class="wrap">
+  <div class="top">
+    <div><h1>Poprawki i koszty</h1><p class="sub" id="sync">Łączę z bazą…</p></div>
+    <div class="hb"><button id="bAuth" type="button">Zaloguj</button><button id="bSet" type="button">Ustawienia</button></div>
+  </div>
+  <div class="stats" id="stats">
+    <div class="stat"><b id="kOpen">0</b><span>otwarte</span></div>
+    <div class="stat hot"><b id="kLate">0</b><span>po terminie</span></div>
+    <div class="stat warm"><b id="kP0">0</b><span>krytyczne P0</span></div>
+    <div class="stat"><b id="kRev">0</b><span>do weryfikacji</span></div>
+  </div>
+</div></header>
+
+<div class="wrap" style="padding-top:16px"><div class="tabs" id="apps" role="tablist" aria-label="Projekty i koszty"></div></div>
+
+<section id="vT">
+<nav class="wrap bar" aria-label="Filtry i akcje">
+  <div class="row">
+    <select id="fSt" aria-label="Pokaż">
+      <option value="open">Otwarte</option><option value="todo">Do zrobienia</option><option value="doing">W toku</option><option value="review">Do weryfikacji</option><option value="done">Zrobione</option><option value="all">Wszystkie</option>
+    </select>
+    <input id="q" type="search" placeholder="Szukaj w poprawkach" aria-label="Szukaj">
+  </div>
+  <div class="acts">
+    <button class="pri" id="bNew" type="button">+ Poprawka</button>
+    <button id="bImp" type="button" hidden>Wklej z WhatsApp</button>
+    <button id="bRep" type="button">Raport dla kodera</button>
+  </div>
+</nav>
+
+<main class="wrap"><div id="pcard" hidden></div><div id="list"><p class="empty">Ładuję poprawki…</p></div></main>
+</section>
+
+<section id="vC" hidden>
+<div class="wrap bar">
+  <div class="row"><input id="cM" type="month" aria-label="Miesiąc" style="flex:0 1 220px"></div>
+  <div class="acts">
+    <button class="pri" id="bH" type="button">+ Godziny</button>
+    <button id="bK" type="button">+ Koszt</button>
+    <button id="bMail" type="button">Mail z sumą</button>
+  </div>
+</div>
+<div class="wrap" style="padding-bottom:48px">
+  <div id="sum" class="sum"></div>
+  <h2 class="h2" id="h2c">Wpisy w miesiącu</h2>
+  <div id="clist"></div>
+</div>
+</section>
+
+<section id="vA" hidden>
+<div class="wrap bar">
+  <div class="row"><select id="aP" aria-label="Projekt"></select><input id="aq" type="search" placeholder="Szukaj w archiwum" aria-label="Szukaj w archiwum"></div>
+  <p class="hint" id="aSum"></p>
+</div>
+<div class="wrap" style="padding-bottom:48px"><div id="alist"></div></div>
+</section>
+
+
+
+<dialog id="dE" aria-labelledby="eHd">
+  <div class="dh"><h2 id="eHd">Poprawka</h2><button class="x" type="button" data-close aria-label="Zamknij">×</button></div>
+  <div class="db">
+    <div><label>Tool</label><div class="chips" id="eA" role="radiogroup" aria-label="Tool"></div></div>
+    <div><label>Typ</label><div class="chips" id="eY" role="radiogroup" aria-label="Typ zmiany"></div></div>
+    <div><label for="eT">Zmiana — w jednym zdaniu</label><input id="eT" placeholder="np. Eksport do Excela ma mieć kolumnę z datą"></div>
+    <div class="g4" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))">
+      <div><label for="eP">Priorytet</label><select id="eP"><option value="P0">P0 · Krytyczny</option><option value="P1">P1 · Wysoki</option><option value="P2">P2 · Normalny</option><option value="P3">P3 · Niski</option></select></div>
+      <div><label for="eD">Deadline</label><input id="eD" type="date"></div>
+      <div><label for="eS">Status</label><select id="eS"><option value="todo">Do zrobienia</option><option value="doing">W toku</option><option value="review">Do weryfikacji</option><option value="hold">Wstrzymane</option><option value="done">Zrobione</option></select></div>
+    </div>
+    <div><label for="eDesc">Jak jest teraz / kontekst</label><textarea id="eDesc" rows="3" placeholder="Co nie działa albo czego brakuje, gdzie to widać, linki, kroki do odtworzenia"></textarea></div>
+    <div>
+      <label>Co oczekujemy (Definition of Done)</label>
+      <ul id="eDod"></ul>
+      <div class="add"><input id="eDodNew" placeholder="np. Kolumna Data jest w każdym eksporcie"><button id="eDodAdd" type="button">Dodaj</button></div>
+    </div>
+    <div id="cmBox"><label>Komentarze <span id="cmN"></span></label><ul id="cmList"></ul>
+      <div class="cmAdd" id="cmAdd"><textarea id="cmText" rows="2" placeholder="Napisz komentarz: pytanie, uwaga, link…"></textarea><button id="cmSend" type="button">Dodaj komentarz</button></div>
+      <p class="hint" id="cmHint"></p></div>
+  </div>
+  <div class="df"><button id="eDel" type="button">Usuń</button><span class="sp"></span><button id="eSend" type="button">Wyślij koderowi</button><button class="pri" id="eSave" type="button">Zapisz</button></div>
+</dialog>
+
+<dialog id="dS" aria-labelledby="sHd">
+  <div class="dh"><h2 id="sHd">Wyślij koderowi</h2><button class="x" type="button" data-close aria-label="Zamknij">×</button></div>
+  <div class="db">
+    <div><label for="sToE">Do (e-mail)</label><input id="sToE" type="email" inputmode="email"></div>
+    <p class="to" id="sTo"></p>
+    <div><label for="sSub">Temat maila</label><input id="sSub"></div>
+    <div><label for="sBody">Treść (mail i WhatsApp)</label><textarea id="sBody" rows="12"></textarea></div>
+    <p class="msg" id="sMsg" role="status"></p>
+  </div>
+  <div class="df"><button id="sCopy" type="button">Kopiuj</button><button id="sAi" type="button" hidden>Ulepsz z Claude</button><button id="sUndo" type="button" hidden>Przywróć</button><span class="sp"></span><a class="btn" id="sWa" href="https://wa.me/" target="_blank" rel="noopener">Otwórz w WhatsApp</a><a class="btn pri" id="sMail" href="mailto:">Otwórz w poczcie</a></div>
+</dialog>
+
+<dialog id="dI" aria-labelledby="iHd">
+  <div class="dh"><h2 id="iHd">Wklej z WhatsApp</h2><button class="x" type="button" data-close aria-label="Zamknij">×</button></div>
+  <div class="db">
+    <p class="hint">Wklej kawałek czatu (albo wyeksportowany plik .txt). Claude wyciągnie z niego poprawki z toolem, typem, priorytetem, deadlinem i tym, czego oczekujemy — przejrzysz je przed dodaniem.</p>
+    <textarea id="iTxt" rows="8" placeholder="[17.12, 14:02] Darek: w trackerze filtr po kraju się sypie, do piątku musi działać…"></textarea>
+    <button class="pri" id="iGo" type="button">Rozbij na poprawki</button>
+    <p class="msg" id="iMsg" role="status"></p>
+    <ul id="iRes"></ul>
+  </div>
+  <div class="df"><span class="sp"></span><button class="pri" id="iAdd" type="button" hidden>Dodaj zaznaczone</button></div>
+</dialog>
+
+<dialog id="dC" aria-labelledby="cHd">
+  <div class="dh"><h2 id="cHd">Ustawienia</h2><button class="x" type="button" data-close aria-label="Zamknij">×</button></div>
+  <div class="db">
+    <div class="g4" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))">
+      <div><label for="cN">Imię kodera</label><input id="cN"></div>
+      <div><label for="cE">E-mail kodera</label><input id="cE" type="email" inputmode="email"></div>
+      <div><label for="cP">WhatsApp (z kierunkowym)</label><input id="cP" type="tel" inputmode="tel" placeholder="+48 600 000 000"></div>
+    </div>
+    <div><label for="cA">Toole — jeden na linię</label><textarea id="cA" rows="4"></textarea></div>
+    <div class="g4" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))">
+      <div><label for="cR">Stawka kodera za godzinę</label><input id="cR" type="number" min="0" step="any" inputmode="decimal"></div>
+      <div><label for="cRC">Waluta stawki</label><select id="cRC"><option>PLN</option><option>EUR</option><option>USD</option></select></div>
+    </div>
+    <p class="hint">Maile wychodzą z Twojego Gmaila. WhatsApp otwiera się z gotową wiadomością — wysyłasz jednym kliknięciem.</p>
+  </div>
+  <div class="df"><span class="sp"></span><button class="pri" id="cSave" type="button">Zapisz</button></div>
+</dialog>
+
+<dialog id="dK" aria-labelledby="kHd">
+  <div class="dh"><h2 id="kHd">Wpis</h2><button class="x" type="button" data-close aria-label="Zamknij">×</button></div>
+  <div class="db">
+    <div><label>Tool</label><div class="chips" id="kA" role="radiogroup" aria-label="Tool"></div></div>
+    <div><label>Rodzaj</label><div class="chips" id="kY" role="radiogroup" aria-label="Rodzaj"></div></div>
+    <div class="g4" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))">
+      <div><label for="kD">Data</label><input id="kD" type="date"></div>
+      <div id="kHw"><label for="kH">Godziny</label><input id="kH" type="number" min="0" step="any" inputmode="decimal"></div>
+      <div id="kVw"><label for="kV">Kwota</label><input id="kV" type="number" min="0" step="any" inputmode="decimal"></div>
+      <div id="kCw"><label for="kC">Waluta</label><select id="kC"><option>PLN</option><option>EUR</option><option>USD</option></select></div>
+    </div>
+    <div><label for="kO">Opis</label><input id="kO" placeholder="np. serwer, scraper cen, OpenAI API, poprawka eksportu"></div>
+    <div id="kRw"><label class="chk"><input type="checkbox" id="kR"> Koszt stały — liczy się co miesiąc od tej daty</label></div>
+    <div id="kUw"><label for="kU">Do miesiąca (puste = nadal trwa)</label><input id="kU" type="month"></div>
+  </div>
+  <div class="df"><button id="kDel" type="button">Usuń</button><span class="sp"></span><button class="pri" id="kSave" type="button">Zapisz</button></div>
+</dialog>
+
+<dialog id="dL" aria-labelledby="lHd">
+  <div class="dh"><h2 id="lHd">Zaloguj się</h2><button class="x" type="button" data-close aria-label="Zamknij">×</button></div>
+  <div class="db">
+    <p class="hint">Wpisz swój e-mail. Wyślemy link — kliknij go w mailu, a wrócisz tu zalogowany. Edytować mogą osoby dodane przez Darka.</p>
+    <div><label for="lE">E-mail</label><input id="lE" type="email" inputmode="email" autocomplete="email"></div>
+    <p class="msg" id="lMsg" role="status"></p>
+  </div>
+  <div class="df"><span class="sp"></span><button class="pri" id="lSend" type="button">Wyślij link logowania</button></div>
+</dialog>
+
+<dialog id="dP" aria-labelledby="pHd">
+  <div class="dh"><h2 id="pHd">Karta toola</h2><button class="x" type="button" data-close aria-label="Zamknij">×</button></div>
+  <div class="db">
+    <div><label for="pU">Adres aplikacji</label><input id="pU" placeholder="https://seocontent.bmigroup.com/ai-tracker/"></div>
+    <div><label for="pR">Repozytorium</label><input id="pR" placeholder="https://github.com/…"></div>
+    <div><label for="pD">Baza danych</label><input id="pD" placeholder="np. MySQL na serwerze BMI, nazwa bazy"></div>
+    <div><label for="pH">Hosting</label><input id="pH" placeholder="np. AWS, VPS, serwer BMI"></div>
+    <div><label for="pN">Notatki</label><textarea id="pN" rows="3" placeholder="Dostępy, kto zarządza, ważne linki (bez haseł)"></textarea></div>
+    <p class="hint">Nie wpisuj tu haseł ani kluczy — karta jest widoczna dla wszystkich zalogowanych edytorów.</p>
+  </div>
+  <div class="df"><span class="sp"></span><button class="pri" id="pSave" type="button">Zapisz kartę</button></div>
+</dialog>
+
+<div id="toast" role="status"></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PR={P0:'Krytyczny',P1:'Wysoki',P2:'Normalny',P3:'Niski'};
+const ST={todo:'Do zrobienia',doing:'W toku',review:'Do weryfikacji',hold:'Wstrzymane',done:'Zrobione'};
+const TY={bug:'Bug',zmiana:'Zmiana',nowa:'Nowa funkcja'};
+let db=null,tasks=[],cfg={apps:['AI Tracker','Price Tracker','PlanMaster PlayBook','Digital Monitoring'],name:'Marcin',email:'',phone:'',rate:0,rateCur:'PLN'},costs=[],view='t',cfgLoaded=false,ready=false;
+let fApp='all',fSt='open',q='',cur=null,edDod=[],edApp=0,edTy='zmiana',sendTid=null,imp=[];
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const pd=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const fmtD=(s,long)=>s?pd(s).toLocaleDateString('pl-PL',{weekday:'short',day:'numeric',month:long?'long':'short'}):'';
+const daysTo=s=>{if(!s)return null;const t=new Date();t.setHours(0,0,0,0);return Math.round((pd(s)-t)/864e5)};
+const appName=i=>i===-1?'Budżet i ogólne':(cfg.apps[i]||'Tool '+(i+1));
+const tyName=t=>TY[t.type]||'Zmiana';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const isLate=t=>t.status!=='done'&&t.due&&daysTo(t.due)<0;
+const toast=m=>{const e=$('toast');e.textContent=m;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2600)};
+const sorter=(a,b)=>(a.prio||'P2').localeCompare(b.prio||'P2')||(a.rank??99)-(b.rank??99)||(a.due||'9999').localeCompare(b.due||'9999')||(a.created||0)-(b.created||0);
+
+function renderStats(){const o=tasks.filter(t=>t.status!=='done');
+ $('kOpen').textContent=o.length;$('kLate').textContent=o.filter(isLate).length;
+ $('kP0').textContent=o.filter(t=>t.prio==='P0').length;$('kRev').textContent=tasks.filter(t=>t.status==='review').length;document.querySelectorAll('.stat b').forEach(b=>b.classList.toggle('z',b.textContent==='0'))}
+function renderTabs(){const o=tasks.filter(t=>t.status!=='done');const cnt=k=>o.filter(t=>k==='all'||String(t.app)===k).length;
+ const tabs=[['all','Wszystkie'],...cfg.apps.map((a,i)=>[String(i),a])];if(tasks.some(t=>t.app===-1))tabs.push(['-1','Budżet i ogólne']);
+ $('apps').innerHTML=tabs.map(([k,n])=>{const c=cnt(k);return `<button type="button" data-app="${k}" aria-pressed="${view==='t'&&fApp===k}">${esc(n)}${c?`<small>${c}</small>`:''}</button>`}).join('')+`<button type="button" class="kt" data-app="archive" aria-pressed="${view==='a'}">Archiwum${tasks.some(t=>t.status==='done')?`<small>${tasks.filter(t=>t.status==='done').length}</small>`:''}</button><button type="button" class="kt" data-app="costs" aria-pressed="${view==='c'}">Koszty</button>`}
+const card=t=>{const dd=daysTo(t.due),dod=t.dod||[],ok=dod.filter(x=>x.ok).length,open=t.status!=='done';
+ const asap=open&&!t.due&&t.type==='bug';
+ const dc=asap?'late':open&&dd!==null?(dd<0?'late':dd<=2?'soon':''):'';
+ const dt=t.due?(open&&dd<0?`po terminie ${-dd} d.`:open&&dd===0?'dziś':open&&dd===1?'jutro':fmtD(t.due)):asap?'ASAP — na już':open?'bez deadline':'';
+ return `<article class="tk p-${esc(t.prio)}${open?'':' done'}" data-id="${esc(t.id)}">
+<div class="stub"><b>${esc(t.prio)}</b><span>${esc(PR[t.prio]||'')}</span></div>
+<div class="tb"><div class="tm">${t.ref?`<span class="ref">${esc(t.ref)}</span>`:''}<span class="tool">${esc(appName(t.app))}</span><span class="type t-${esc(t.type||'zmiana')}">${esc(tyName(t))}</span><span class="due ${dc}">${esc(dt)}</span></div>
+<h3>${esc(t.title)}</h3>
+<div class="foot"><span class="dod">DoD ${ok}/${dod.length}</span>${cmFor(t.id).length?`<span class="cmc">${cmFor(t.id).length} kom.</span>`:''}<span class="meter"><i style="width:${dod.length?Math.round(ok/dod.length*100):0}%"></i></span>
+<select class="st" aria-label="Status" data-id="${esc(t.id)}"${ro?' disabled':''}>${Object.entries(ST).map(([k,v])=>`<option value="${k}"${t.status===k?' selected':''}>${v}</option>`).join('')}</select></div>
+${t.status==='done'&&t.doneAt?`<div class="sent">Zamknięte ${esc(new Date(t.doneAt).toLocaleDateString('pl-PL',{day:'numeric',month:'long',year:'numeric'}))}</div>`:''}${t.sentAt?`<div class="sent">Wysłano mailem ${esc(new Date(t.sentAt).toLocaleString('pl-PL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</div>`:''}</div>
+</article>`};
+function render(){renderCard();if(view==='c')renderCosts();if(view==='a')renderArchive();renderStats();renderTabs();if(!ready)return;
+ const L=tasks.filter(t=>(fApp==='all'||String(t.app)===fApp)&&(fSt==='all'||(fSt==='open'?t.status!=='done':t.status===fSt))&&(!q||((t.ref||'')+' '+t.title+' '+(t.desc||'')).toLowerCase().includes(q))).sort(sorter);
+ $('list').innerHTML=L.length?L.map(card).join(''):`<p class="empty">${tasks.length?'Nic nie pasuje do filtrów.':'Brak poprawek. Dodaj pierwszą albo wklej wiadomości z WhatsApp.'}</p>`}
+
+async function saveTask(t){t={...t,updated:Date.now()};if(t.status==='done'){if(!t.doneAt)t.doneAt=Date.now()}else if(t.doneAt)t.doneAt=null;
+ if(!db){const i=tasks.findIndex(x=>x.id===t.id);i<0?tasks.push(t):tasks[i]=t;render();return true}
+ try{const {id,...data}=t;await db.doc('tasks/'+id).set(data);return true}catch(e){toast('Nie zapisano: '+(e.message||e.code||e));return false}}
+async function delTask(id){if(!db){tasks=tasks.filter(t=>t.id!==id);render();return}
+ try{await db.doc('tasks/'+id).delete()}catch(e){toast('Nie usunięto: '+(e.message||e.code||e))}}
+
+// --- editor
+const chip=(v,n,on,k)=>`<button type="button" role="radio" data-${k}="${esc(v)}" aria-checked="${on}">${esc(n)}</button>`;
+function drawChips(){$('eA').innerHTML=[...cfg.apps.map((a,i)=>[i,a]),[-1,'Budżet i ogólne']].map(([i,a])=>chip(i,a,i===edApp,'a')).join('');$('eY').innerHTML=Object.entries(TY).map(([k,n])=>chip(k,n,k===edTy,'y')).join('')}
+function openEd(id){cur=id;const t=id?tasks.find(x=>x.id===id):{title:'',app:fApp==='all'?0:+fApp,type:'zmiana',prio:'P2',due:'',status:'todo',desc:'',dod:[]};if(!t)return;
+ edDod=(t.dod||[]).map(x=>({...x}));$('eHd').textContent=id?'Edytuj poprawkę':'Nowa poprawka';
+ $('eT').value=t.title||'';edApp=t.app??0;edTy=TY[t.type]?t.type:'zmiana';drawChips();$('eP').value=t.prio||'P2';$('eD').value=t.due||'';$('eS').value=t.status||'todo';$('eDesc').value=t.desc||'';$('eDodNew').value='';
+ $('eDel').hidden=!id;drawDod();$('dE').querySelectorAll('input,textarea,select,.db button').forEach(e=>e.disabled=ro);$('dE').querySelector('.df').hidden=ro;$('eHd').textContent=ro?'Podgląd zadania':$('eHd').textContent;$('dE').showModal();drawComments();if(!id&&!ro)$('eT').focus()}
+function drawDod(){$('eDod').innerHTML=edDod.map((x,i)=>`<li><input type="checkbox" data-i="${i}" aria-label="Spełnione"${x.ok?' checked':''}><input class="dt" data-i="${i}" value="${esc(x.t)}" aria-label="Kryterium ${i+1}"><button type="button" data-x="${i}" aria-label="Usuń kryterium">×</button></li>`).join('')}
+function collect(){const base=cur?tasks.find(x=>x.id===cur):null;
+ return {...(base||{}),id:cur||uid(),title:$('eT').value.trim(),app:edApp,type:edTy,prio:$('eP').value,due:$('eD').value,status:$('eS').value,desc:$('eDesc').value.trim(),dod:edDod.filter(x=>x.t.trim()).map(x=>({t:x.t.trim(),ok:!!x.ok})),created:base?.created||Date.now(),src:base?.src||'ręcznie'}}
+async function edSave(){const t=collect();if(!t.title){$('eT').focus();toast('Wpisz, co trzeba zmienić');return null}
+ if(await saveTask(t)){cur=t.id;$('eDel').hidden=false;drawComments();return t}return null}
+
+// --- messages
+function taskMsg(t){const dd=t.due?fmtD(t.due,1)+(isLate(t)?' (PO TERMINIE)':''):t.type==='bug'?'ASAP — na już':'brak';const dod=t.dod||[];
+ return [`${t.ref?t.ref+' ':''}[${appName(t.app)}] ${tyName(t)}: ${t.title}`,`Priorytet: ${t.prio} – ${PR[t.prio]}`,`Deadline: ${dd}`,`Status: ${ST[t.status]}`,t.desc?'\nJak jest teraz:\n'+t.desc:'',dod.length?'\nCo oczekujemy (DoD):\n'+dod.map(x=>(x.ok?'[x] ':'[ ] ')+x.t).join('\n'):''].filter(Boolean).join('\n')}
+function report(){const o=tasks.filter(t=>t.status!=='done');const late=o.filter(isLate).length;
+ const out=[`Hej ${cfg.name||''}! Stan poprawek na ${fmtD(today(),1)}.`,`Otwarte: ${o.length} · po terminie: ${late} · do weryfikacji: ${o.filter(t=>t.status==='review').length}`];
+ [...cfg.apps.map((a,i)=>i),-1].forEach(i=>{const L=o.filter(t=>t.app===i).sort(sorter);if(!L.length)return;out.push('',`== ${appName(i)} ==`);
+  L.forEach(t=>{const d=t.dod||[];out.push(`${t.ref?t.ref+' | ':''}${t.prio} | ${tyName(t)} | ${t.title} | ${t.due?fmtD(t.due):'bez ddl'}${isLate(t)?' – PO TERMINIE':''} | ${ST[t.status]} | DoD ${d.filter(x=>x.ok).length}/${d.length}`)})});
+ if(!o.length)out.push('','Wszystko zamknięte.');return out.join('\n')}
+function openSend(sub,body,tid,to,kind){sendTid=tid;sendKind=kind||'';prevBody=null;$('sUndo').hidden=true;$('sSub').value=sub;$('sBody').value=body;$('sToE').value=to??cfg.email??'';
+ $('sTo').textContent=`WhatsApp: ${cfg.phone?(cfg.name||'koder')+' '+cfg.phone:'wybierzesz kontakt w WhatsApp'}`;
+ sMsg('');upWa();upMail();$('dS').showModal()}
+function upWa(){const ph=(cfg.phone||'').replace(/\D/g,'');$('sWa').href='https://wa.me/'+ph+'?text='+encodeURIComponent($('sBody').value)}
+function sMsg(m,err){const e=$('sMsg');e.textContent=m;e.className='msg'+(err?' err':'')}
+function errTxt(e){const c=e?.code;return ({
+ needs_reauth:'Połączenie z Gmailem wygasło — połącz go ponownie w claude.ai → Ustawienia → Konektory.',
+ server_not_connected:'Gmail nie jest podłączony — sprawdź claude.ai → Ustawienia → Konektory.',
+ selection_required:'Masz kilka kont Gmail — wybierz jedno w okienku claude.ai i spróbuj ponownie.',
+ approval_required:'Wysyłka potrzebuje Twojej zgody na Gmaila dla tej strony. Kliknij jeszcze raz i zezwól.',
+ not_in_manifest:'Ta strona nie ma zgody na Gmaila. Kliknij jeszcze raz i zezwól.',
+ blocked_by_policy:'Wysyłka maili jest niedostępna dla tego konta.',
+ server_unavailable:'Gmail nie odpowiedział. Mail mógł wyjść — sprawdź Wysłane, zanim spróbujesz ponownie.',
+ upstream_error:'Gmail nie odpowiedział. Mail mógł wyjść — sprawdź Wysłane, zanim spróbujesz ponownie.',
+ tool_error:'Gmail odrzucił wiadomość: '+(e?.message||''),
+ not_granted:'Wysyłka maili działa w artefakcie otwartym na claude.ai.',
+ capability_disabled:'Wysyłka maili działa w artefakcie otwartym na claude.ai.',
+ held_export:e?.message||'Konektory nie działają w tym widoku.'
+})[c]||'Nie udało się wysłać'+(c?` (${c})`:'')+'.'}
+
+// --- import
+function im(m,err){const e=$('iMsg');e.textContent=m;e.className='msg'+(err?' err':'')}
+function drawImp(){$('iRes').innerHTML=imp.map((x,i)=>`<li><input type="checkbox" data-p="${i}"${x.pick?' checked':''} aria-label="Dodaj ten task"><div><b>${esc(x.title)}</b><span>${esc(x.prio)} · ${esc(TY[x.type]||'Zmiana')} · ${esc(appName(x.app))} · ${esc(x.due?fmtD(x.due):'bez deadline')} · DoD: ${x.dod.length}</span>${x.desc?`<span style="display:block">${esc(x.desc)}</span>`:''}</div></li>`).join('');$('iAdd').hidden=!imp.length}
+
+// --- events
+$('apps').addEventListener('click',e=>{const b=e.target.closest('[data-app]');if(!b)return;if(b.dataset.app==='costs'){setView('c');return}if(b.dataset.app==='archive'){setView('a');return}fApp=b.dataset.app;setView('t')});
+$('fSt').addEventListener('change',e=>{fSt=e.target.value;render()});
+$('q').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();render()});
+for(const L of ['list','alist']){$(L).addEventListener('click',e=>{if(e.target.closest('select'))return;const c=e.target.closest('.tk');if(c)openEd(c.dataset.id)});
+$(L).addEventListener('change',e=>{const s=e.target.closest('select.st');if(!s)return;const t=tasks.find(x=>x.id===s.dataset.id);if(t)saveTask({...t,status:s.value}).then(ok=>ok&&toast(ST[s.value]))})}
+// --- archive
+let aq='',aP='all';
+const doneTime=t=>t.doneAt||t.updated||t.created||0;
+function renderArchive(){const opts=[['all','Wszystkie projekty'],...cfg.apps.map((a,i)=>[String(i),a]),['-1','Budżet i ogólne']];
+ if($('aP').options.length!==opts.length){$('aP').innerHTML=opts.map(([v,n])=>`<option value="${v}">${esc(n)}</option>`).join('');$('aP').value=aP}
+ if(!ready)return;
+ const all=tasks.filter(t=>t.status==='done'),L=all.filter(t=>(aP==='all'||String(t.app)===aP)&&(!aq||((t.ref||'')+' '+t.title+' '+(t.desc||'')).toLowerCase().includes(aq))).sort((a,b)=>doneTime(b)-doneTime(a));
+ const m=ym(),inM=all.filter(t=>{const d=new Date(doneTime(t));return d.getFullYear()+'-'+pad(d.getMonth()+1)===m}).length;
+ $('aSum').textContent=all.length?`Zrobione łącznie: ${all.length}, w tym miesiącu: ${inM}.`:'';
+ if(!L.length){$('alist').innerHTML=`<p class="empty">${all.length?'Nic nie pasuje do filtrów.':'Tu pojawią się zadania oznaczone jako zrobione.'}</p>`;return}
+ const groups=[];for(const t of L){const d=new Date(doneTime(t)),k=d.toDateString();let g=groups[groups.length-1];if(!g||g.k!==k){g={k,label:d.toLocaleDateString('pl-PL',{weekday:'long',day:'numeric',month:'long',year:'numeric'}),items:[]};groups.push(g)}g.items.push(t)}
+ $('alist').innerHTML=groups.map(g=>`<h2 class="ag">${esc(g.label)} · ${g.items.length}</h2><div class="grid">${g.items.map(card).join('')}</div>`).join('')}
+$('aP').addEventListener('change',e=>{aP=e.target.value;renderArchive()});
+$('aq').addEventListener('input',e=>{aq=e.target.value.trim().toLowerCase();renderArchive()});
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
+$('bNew').addEventListener('click',()=>openEd(null));
+$('eA').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b){edApp=+b.dataset.a;drawChips()}});
+$('eY').addEventListener('click',e=>{const b=e.target.closest('[data-y]');if(b){edTy=b.dataset.y;if(edTy==='bug')$('eP').value='P0';drawChips()}});
+$('eDod').addEventListener('input',e=>{const i=+e.target.dataset.i;if(!edDod[i])return;if(e.target.type==='checkbox')edDod[i].ok=e.target.checked;else edDod[i].t=e.target.value});
+$('eDod').addEventListener('change',e=>{if(e.target.type==='checkbox'){const i=+e.target.dataset.i;if(edDod[i])edDod[i].ok=e.target.checked}});
+$('eDod').addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(b){edDod.splice(+b.dataset.x,1);drawDod()}});
+const addDod=()=>{const v=$('eDodNew').value.trim();if(!v)return;edDod.push({t:v,ok:false});$('eDodNew').value='';drawDod();$('eDodNew').focus()};
+$('eDodAdd').addEventListener('click',addDod);
+$('eDodNew').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addDod()}});
+$('eSave').addEventListener('click',async()=>{if(await edSave()){$('dE').close();toast('Zapisano')}});
+$('eDel').addEventListener('click',async()=>{if(!cur)return;const b=$('eDel');if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Na pewno usunąć?';setTimeout(()=>{b.dataset.arm='';b.textContent='Usuń'},3000);return}
+ b.dataset.arm='';b.textContent='Usuń';await delTask(cur);$('dE').close();toast('Usunięto')});
+$('eSend').addEventListener('click',async()=>{const t=await edSave();if(!t)return;$('dE').close();openSend(`${t.ref?t.ref+' ':''}[${appName(t.app)}] ${t.prio} ${tyName(t)}: ${t.title}`,taskMsg(t),t.id)});
+$('bRep').addEventListener('click',()=>openSend(`Poprawki – stan na ${fmtD(today(),1)}`,report(),null));
+$('sBody').addEventListener('input',upWa);
+$('sCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('sBody').value);sMsg('Skopiowano — wklej w WhatsApp lub gdziekolwiek.')}catch{sMsg('Nie mogę skopiować — zaznacz tekst ręcznie.',1)}});
+$('sWa').addEventListener('click',()=>sMsg('Otwieram WhatsApp z gotową wiadomością — tam kliknij Wyślij.'));
+function upMail(){$('sMail').href='mailto:'+encodeURIComponent($('sToE').value.trim())+'?subject='+encodeURIComponent($('sSub').value)+'&body='+encodeURIComponent($('sBody').value)}
+for(const id of ['sToE','sSub','sBody'])$(id).addEventListener('input',upMail);
+$('sMail').addEventListener('click',()=>{upMail();sMsg('Otwieram program pocztowy z gotową wiadomością — tam kliknij Wyślij.');if(sendTid&&!ro){const t=tasks.find(x=>x.id===sendTid);if(t)saveTask({...t,sentAt:Date.now()})}});
+$('bImp').addEventListener('click',()=>{im('');$('dI').showModal()});
+$('iRes').addEventListener('change',e=>{const i=e.target.dataset.p;if(i!=null&&imp[+i])imp[+i].pick=e.target.checked});
+$('iGo').addEventListener('click',async()=>{const txt=$('iTxt').value.trim();if(!txt){im('Wklej najpierw wiadomości.',1);return}
+ const s=window.claude?await window.claude.use('sample').catch(()=>null):null;if(!s){im('Ta funkcja działa w artefakcie otwartym na claude.ai.',1);return}
+ const b=$('iGo');b.disabled=true;im('Claude czyta czat i układa poprawki…');
+ const prompt=`Jesteś product ownerem. Właściciel narzędzi zgłasza poprawki programiście. Dziś jest ${today()} (${new Date().toLocaleDateString('pl-PL',{weekday:'long'})}).
+Narzędzia (toole): ${cfg.apps.map((a,i)=>i+' = '+a).join(', ')}.
+Poniżej wklejone wiadomości z czatu WhatsApp. Wyciągnij z nich konkretne poprawki i zmiany do zrobienia. Pomiń small talk i rzeczy, o których w czacie napisano, że są już zrobione. Połącz duplikaty w jedno zadanie.
+Dla każdego zadania zwróć obiekt JSON:
+{"title": krótki tytuł po polsku w trybie rozkazującym, max 80 znaków,
+ "app": numer toola z listy powyżej albo -1 gdy dotyczy kilku lub nie wiadomo,
+ "type": "bug" gdy coś nie działa, "zmiana" gdy zmieniamy istniejące działanie, "nowa" gdy to nowa funkcja,
+ "prio": "P0" gdy coś blokuje użytkowników lub produkcję, "P1" gdy pilne na ten tydzień, "P2" normalne, "P3" na kiedyś,
+ "due": termin "RRRR-MM-DD" jeśli wynika z czatu (zamień "jutro", "w piątek", "do końca tygodnia" na datę), inaczej "",
+ "desc": 1-3 zdania: jak jest teraz i dlaczego to zmieniamy,
+ "dod": tablica 2-5 sprawdzalnych kryteriów tego, czego oczekujemy po zmianie}
+Zwróć WYŁĄCZNIE tablicę JSON tych obiektów, bez komentarza.
+--- CZAT ---
+${txt}`;
+ try{const r=await s.json(prompt,{modelTier:'default'});const arr=Array.isArray(r)?r:(Array.isArray(r?.tasks)?r.tasks:[]);
+  imp=arr.filter(x=>x&&x.title).map(x=>({title:String(x.title).slice(0,200),app:Number.isInteger(+x.app)&&+x.app>=0&&+x.app<cfg.apps.length?+x.app:-1,type:TY[x.type]?x.type:'zmiana',prio:PR[x.prio]?x.prio:'P2',due:/^\d{4}-\d{2}-\d{2}$/.test(x.due||'')?x.due:'',desc:String(x.desc||'').slice(0,1000),dod:(Array.isArray(x.dod)?x.dod:[]).map(v=>String(v).slice(0,200)).slice(0,8),pick:true}));
+  drawImp();im(imp.length?`Znalazłem ${imp.length}. Odznacz to, czego nie chcesz dodawać.`:'Nie znalazłem w tym tekście żadnych poprawek.')}
+ catch(e){im(e?.code==='not_granted'?'Strona nie ma zgody na użycie Claude.':e?.code==='rate_limited'?'Limit użycia — spróbuj za chwilę.':'Nie udało się: '+(e?.message||e?.code||e),1)}
+ finally{b.disabled=false}});
+$('iAdd').addEventListener('click',async()=>{const P=imp.filter(x=>x.pick);if(!P.length){im('Nic nie zaznaczono.',1);return}
+ const b=$('iAdd');b.disabled=true;let n=0;const now=Date.now();
+ for(const [i,x] of P.entries()){if(await saveTask({id:uid(),title:x.title,app:x.app,type:x.type,prio:x.prio,due:x.due,status:'todo',desc:x.desc,dod:x.dod.map(t=>({t,ok:false})),created:now+i,src:'whatsapp'}))n++}
+ b.disabled=false;imp=[];drawImp();$('iTxt').value='';$('dI').close();toast(`Dodano: ${n}`)});
+$('bSet').addEventListener('click',()=>{$('cR').value=cfg.rate||'';$('cRC').value=cfg.rateCur||'PLN';$('cN').value=cfg.name||'';$('cE').value=cfg.email||'';$('cP').value=cfg.phone||'';$('cA').value=cfg.apps.join('\n');$('dC').showModal()});
+$('cSave').addEventListener('click',async()=>{const apps=$('cA').value.split('\n').map(x=>x.trim()).filter(Boolean);if(!apps.length){toast('Wpisz przynajmniej jeden tool');return}
+ const n={name:$('cN').value.trim(),email:$('cE').value.trim(),phone:$('cP').value.trim(),rate:parseFloat(String($('cR').value).replace(',','.'))||0,rateCur:$('cRC').value};
+ if(!cfgLoaded){toast('Poczekaj, aż ustawienia się wczytają');return}
+ try{await db.doc('config/main').set(n);
+  const {error:e1}=await sb.from('projects').upsert(apps.map((name,i)=>({id:i,position:i,name})));if(e1)throw e1;
+  const {error:e2}=await sb.from('projects').delete().gte('id',apps.length);if(e2)throw e2}
+ catch(e){toast('Nie zapisano: '+(e.message||e.code||e));return}
+ cfg={...cfg,...n,apps};$('dC').close();toast('Ustawienia zapisane');loadProjects()});
+addEventListener('claude:export',e=>e.detail.setRows('#list',[...tasks].sort(sorter).map(t=>({ID:t.ref||'',Tool:appName(t.app),Typ:tyName(t),Priorytet:t.prio,Task:t.title,Deadline:t.due||'',Status:ST[t.status],'Jak jest teraz':t.desc||'','Co oczekujemy':(t.dod||[]).map(x=>(x.ok?'[x] ':'[ ] ')+x.t).join('; ')}))));
+
+// --- costs
+const CAT={hours:'Godziny kodera',hosting:'Hosting',scrapers:'Scrapery',api:'API',other:'Inne'};
+let kCur=null,kApp=0,kCat='hours',prevBody=null,sendKind='';
+const nf=new Intl.NumberFormat('pl-PL',{minimumFractionDigits:2,maximumFractionDigits:2}),hf=new Intl.NumberFormat('pl-PL',{maximumFractionDigits:2});
+const ym=()=>today().slice(0,7);
+const monthLabel=m=>{const [y,mo]=m.split('-').map(Number);return new Date(y,mo-1,1).toLocaleDateString('pl-PL',{month:'long',year:'numeric'})};
+const isFixed=c=>c.monthly&&c.cat!=='hours';
+const inMonth=(c,m)=>!!c.date&&(isFixed(c)?(c.date.slice(0,7)<=m&&(!c.until||m<=c.until)):c.date.slice(0,7)===m);
+const rc=()=>cfg.rateCur||'PLN';
+const money=o=>Object.entries(o).filter(([,v])=>v).map(([c,v])=>nf.format(v)+' '+c).join(' + ')||'0,00 '+rc();
+const addTo=(o,cur,v)=>{o[cur]=(o[cur]||0)+v};
+const valTxt=c=>c.cat==='hours'?hf.format(+c.hours||0)+' h':nf.format(+c.amount||0)+' '+(c.cur||'PLN');
+function monthData(m){const E=costs.filter(c=>inMonth(c,m)).sort((a,b)=>(a.tool-b.tool)||String(a.date).localeCompare(b.date));const by=new Map(),all={};
+ for(const c of E){if(!by.has(c.tool))by.set(c.tool,{hours:0,hc:0,cats:{},tot:{}});const o=by.get(c.tool);
+  if(c.cat==='hours'){const h=+c.hours||0;o.hours+=h;if(cfg.rate)o.hc+=h*cfg.rate}
+  else{const cur=c.cur||'PLN',v=+c.amount||0;o.cats[c.cat]??={};addTo(o.cats[c.cat],cur,v);addTo(o.tot,cur,v)}}
+ for(const o of by.values()){if(o.hc)addTo(o.tot,rc(),o.hc);for(const [k,v] of Object.entries(o.tot))addTo(all,k,v)}
+ const order=[...cfg.apps.map((a,i)=>i),-1].filter(i=>by.has(i));for(const k of by.keys())if(!order.includes(k))order.push(k);
+ return {E,by,order,all,hours:[...by.values()].reduce((s,o)=>s+o.hours,0)}}
+function renderCosts(){if(ro){$('sum').innerHTML='<p class="empty">Koszty są widoczne po zalogowaniu do claude.ai.</p>';$('clist').innerHTML='';$('h2c').hidden=true;return}const m=$('cM').value||ym(),d=monthData(m);
+ const bigM=o=>{const e=Object.entries(o).filter(([,v])=>v);return e.length?e.map(([c,v])=>`<span>${esc(nf.format(v)+' '+c)}</span>`).join(''):esc('0,00 '+rc())};
+ const li=(a,b)=>`<li><span>${esc(a)}</span><i></i><span>${esc(b)}</span></li>`;
+ $('sum').innerHTML=d.E.length?[...d.order.map(i=>{const o=d.by.get(i);return `<div class="rc"><h3>${esc(appName(i))}</h3><span class="big">${bigM(o.tot)}</span><ul>${o.hours?li('Godziny kodera',hf.format(o.hours)+' h'+(o.hc?' = '+nf.format(o.hc)+' '+rc():'')):''}${Object.entries(o.cats).map(([k,v])=>li(CAT[k]||k,money(v))).join('')}</ul></div>`}),
+  `<div class="rc all"><h3>Razem, ${esc(monthLabel(m))}</h3><span class="big">${bigM(d.all)}</span><ul>${li('Godziny kodera',hf.format(d.hours)+' h')}</ul>${!cfg.rate&&d.hours?'<p class="hint" style="margin-top:10px">Wpisz stawkę kodera w Ustawieniach, żeby liczyć koszt godzin.</p>':''}</div>`].join('')
+  :`<p class="empty">Brak wpisów w miesiącu: ${esc(monthLabel(m))}. Dodaj godziny albo koszt.</p>`;
+ $('clist').innerHTML=d.E.map(c=>`<div class="ce" data-id="${esc(c.id)}" role="button" tabindex="0"><span class="cd">${esc(isFixed(c)?'co miesiąc':fmtD(c.date))}</span><span class="ct"><b>${esc(CAT[c.cat]||c.cat)}</b><small>${esc(appName(c.tool)+(c.desc?', '+c.desc:''))}</small></span><span class="cv">${esc(valTxt(c))}</span></div>`).join('');
+ $('h2c').hidden=!d.E.length}
+function costMail(m){const d=monthData(m),out=[`Podsumowanie godzin i kosztów – ${monthLabel(m)}`,''];
+ if(!d.E.length)return out.concat('Brak wpisów w tym miesiącu.').join('\n');
+ for(const i of d.order){const o=d.by.get(i);out.push(`== ${appName(i)} ==`);
+  if(o.hours)out.push(`Godziny kodera: ${hf.format(o.hours)} h`+(cfg.rate?` × ${nf.format(cfg.rate)} ${rc()} = ${nf.format(o.hc)} ${rc()}`:''));
+  for(const [k,v] of Object.entries(o.cats))out.push(`${CAT[k]||k}: ${money(v)}`);
+  out.push(`Razem: ${money(o.tot)}`,'')}
+ out.push(`RAZEM (wszystkie toole): ${money(d.all)}`,`Łącznie godzin kodera: ${hf.format(d.hours)} h`,'','Szczegóły:');
+ for(const c of d.E)out.push(`- ${isFixed(c)?'stały, co miesiąc':fmtD(c.date)} | ${appName(c.tool)} | ${CAT[c.cat]||c.cat} | ${valTxt(c)}${c.desc?' | '+c.desc:''}`);
+ return out.join('\n')}
+function drawK(){$('kA').innerHTML=[...cfg.apps.map((a,i)=>[i,a]),[-1,'Budżet i ogólne']].map(([i,a])=>chip(i,a,i===kApp,'a')).join('');
+ $('kY').innerHTML=Object.entries(CAT).map(([k,n])=>chip(k,n,k===kCat,'y')).join('');
+ const h=kCat==='hours';$('kHw').hidden=!h;$('kVw').hidden=h;$('kCw').hidden=h;$('kRw').hidden=h;$('kUw').hidden=h||!$('kR').checked}
+function openK(id,cat){kCur=id;const c=id?costs.find(x=>x.id===id):{tool:0,cat,date:today(),hours:'',amount:'',cur:'PLN',desc:'',monthly:false,until:''};if(!c)return;
+ kApp=c.tool??0;kCat=c.cat||'hours';$('kHd').textContent=id?'Edytuj wpis':(kCat==='hours'?'Dodaj godziny':'Dodaj koszt');
+ $('kD').value=c.date||today();$('kH').value=c.hours??'';$('kV').value=c.amount??'';$('kC').value=c.cur||'PLN';$('kO').value=c.desc||'';$('kR').checked=!!c.monthly;$('kU').value=c.until||'';
+ const del=$('kDel');del.hidden=!id;del.dataset.arm='';del.textContent='Usuń';drawK();$('dK').showModal()}
+async function saveDoc(col,o){const arr=col==='costs'?costs:tasks;if(!db){const i=arr.findIndex(x=>x.id===o.id);i<0?arr.push(o):arr[i]=o;render();return true}
+ try{const {id,...data}=o;await db.doc(col+'/'+id).set(data);return true}catch(e){toast('Nie zapisano: '+(e.message||e.code||e));return false}}
+function setView(v){view=v;$('vT').hidden=v!=='t';$('vC').hidden=v!=='c';$('vA').hidden=v!=='a';$('stats').hidden=v!=='t';render()}
+$('cM').value=ym();$('cM').addEventListener('change',renderCosts);
+$('bH').addEventListener('click',()=>openK(null,'hours'));$('bK').addEventListener('click',()=>openK(null,'hosting'));
+$('kA').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b){kApp=+b.dataset.a;drawK()}});
+$('kY').addEventListener('click',e=>{const b=e.target.closest('[data-y]');if(b){kCat=b.dataset.y;drawK()}});
+$('kR').addEventListener('change',drawK);
+$('clist').addEventListener('click',e=>{const r=e.target.closest('.ce');if(r)openK(r.dataset.id)});
+$('clist').addEventListener('keydown',e=>{const r=e.target.closest('.ce');if(r&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openK(r.dataset.id)}});
+$('kSave').addEventListener('click',async()=>{const h=kCat==='hours',old=kCur&&costs.find(x=>x.id===kCur);
+ const c={id:kCur||uid(),tool:kApp,cat:kCat,date:$('kD').value,desc:$('kO').value.trim(),created:old?.created||Date.now(),updated:Date.now()};
+ if(!c.date){toast('Wybierz datę');return}
+ if(h){c.hours=parseFloat(String($('kH').value).replace(',','.'));if(!(c.hours>0)){toast('Wpisz liczbę godzin');return}}
+ else{c.amount=parseFloat(String($('kV').value).replace(',','.'));if(!(c.amount>0)){toast('Wpisz kwotę');return}c.cur=$('kC').value;c.monthly=$('kR').checked;c.until=c.monthly?$('kU').value:''}
+ if(await saveDoc('costs',c)){$('dK').close();toast('Zapisano')}});
+$('kDel').addEventListener('click',async()=>{if(!kCur)return;const b=$('kDel');if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Na pewno usunąć?';setTimeout(()=>{b.dataset.arm='';b.textContent='Usuń'},3000);return}
+ if(!db){costs=costs.filter(c=>c.id!==kCur);render()}else{try{await db.doc('costs/'+kCur).delete()}catch(e){toast('Nie usunięto: '+(e.message||e.code||e));return}}
+ $('dK').close();toast('Usunięto')});
+$('bMail').addEventListener('click',()=>{const m=$('cM').value||ym();let to='';try{to=localStorage.getItem('sumTo')||''}catch{}
+ openSend(`Podsumowanie godzin i kosztów – ${monthLabel(m)}`,costMail(m),null,to,'cost')});
+$('sAi').addEventListener('click',async()=>{const s=window.claude?await window.claude.use('sample').catch(()=>null):null;if(!s){sMsg('Ta funkcja działa w artefakcie otwartym na claude.ai.',1);return}
+ const b=$('sAi'),orig=$('sBody').value;if(!orig.trim())return;b.disabled=true;sMsg('Claude pisze…');
+ try{const r=await s(`Przepisz poniższą wiadomość na zwięzły, uprzejmy mail po polsku. Zachowaj dokładnie wszystkie liczby, kwoty, waluty, daty, nazwy narzędzi i punkty — niczego nie dodawaj, nie zaokrąglaj i nie zmieniaj. Zostaw czytelne wypunktowanie w zwykłym tekście, bez Markdown i bez gwiazdek. Zwróć tylko treść maila, bez tematu i bez komentarza.\n\n--- WIADOMOŚĆ ---\n${orig}`,{modelTier:'default'});
+  if(r?.text?.trim()){prevBody=orig;$('sBody').value=r.text.trim();upWa();$('sUndo').hidden=false;sMsg('Gotowe — sprawdź liczby przed wysłaniem.')}else sMsg('Claude nic nie zwrócił.',1)}
+ catch(e){sMsg(e?.code==='rate_limited'?'Limit — spróbuj za chwilę.':'Nie udało się: '+(e?.message||e?.code||e),1)}finally{b.disabled=false}});
+$('sUndo').addEventListener('click',()=>{if(prevBody!=null){$('sBody').value=prevBody;prevBody=null;upWa();$('sUndo').hidden=true;sMsg('Przywrócono oryginał.')}});
+addEventListener('claude:export',e=>e.detail.setRows('#alist',tasks.filter(t=>t.status==='done').sort((a,b)=>doneTime(b)-doneTime(a)).map(t=>({Zamknięte:new Date(doneTime(t)).toLocaleDateString('pl-PL'),ID:t.ref||'',Tool:appName(t.app),Zadanie:t.title,Opis:t.desc||''}))));
+addEventListener('claude:export',e=>{const m=$('cM').value||ym();e.detail.setRows('#clist',monthData(m).E.map(c=>({Miesiąc:m,Data:isFixed(c)?'co miesiąc':c.date,Tool:appName(c.tool),Rodzaj:CAT[c.cat]||c.cat,Wartość:valTxt(c),Opis:c.desc||''})))});
+
+// --- deep link: #t-<id> otwiera zadanie
+let hashDone=false;
+function openFromHash(){const m=/^#t-([A-Za-z0-9-]+)$/.exec(location.hash);if(!m||!ready)return;const id=m[1];if(!tasks.some(t=>t.id===id))return;if(view!=='t')setView('t');if(!$('dE').open)openEd(id)}
+addEventListener('hashchange',openFromHash);
+$('dE').addEventListener('close',()=>{if(/^#t-/.test(location.hash)){try{history.replaceState(null,'',location.pathname+location.search)}catch{}}});
+
+// --- komentarze
+let comments=[],uapi=null,myId=null,amOwner=false;
+function cmFor(id){return comments.filter(c=>c.task===id).sort((a,b)=>(a.at||0)-(b.at||0))}
+async function drawComments(){const id=cur,L=id?cmFor(id):[];
+ $('cmN').textContent=L.length?`(${L.length})`:'';
+ $('cmAdd').hidden=ro||!id||!db;
+ $('cmHint').textContent=!id?'Zapisz zadanie, żeby dodać komentarz.':(ro||!db)?'Żeby komentować, zaloguj się (przycisk Zaloguj na górze).':'';
+ $('cmList').innerHTML=L.map(c=>`<li><div class="cmh"><b data-u="${esc(c.by||'')}"></b><span>${esc(new Date(c.at||0).toLocaleString('pl-PL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</span>${!ro&&db?`<button type="button" data-cdel="${esc(c.id)}">Usuń</button>`:''}</div><div class="cmt"></div></li>`).join('');
+ $('cmList').querySelectorAll('.cmt').forEach((el,i)=>el.textContent=L[i].text||'');
+ $('cmList').querySelectorAll('[data-u]').forEach((el,i)=>el.textContent=L[i].byName||'Komentarz')}
+$('cmSend').addEventListener('click',async()=>{const tx=$('cmText').value.trim();if(!tx||!cur||!db)return;const b=$('cmSend');b.disabled=true;
+ try{await db.doc('comments/'+uid()).set({task:cur,text:tx.slice(0,4000),at:Date.now(),by:me?.email||null,byName:me?.name||''});$('cmText').value='';toast('Dodano komentarz')}
+ catch(e){toast('Nie dodano komentarza: '+(e.message||e.code||e))}finally{b.disabled=false}});
+$('cmText').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('cmSend').click()}});
+$('cmList').addEventListener('click',async e=>{const b=e.target.closest('[data-cdel]');if(!b||!db)return;
+ if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Na pewno?';setTimeout(()=>{b.dataset.arm='';b.textContent='Usuń'},3000);return}
+ try{await db.doc('comments/'+b.dataset.cdel).delete();toast('Usunięto komentarz')}catch(e){toast('Nie usunięto: '+(e.message||e.code||e))}});
+
+// --- Supabase: baza, logowanie, karty tooli
+let ro=true,me=null,isEditor=false,projDetails={},projCur=null,projWatch=false;
+const APPCFG=window.APP_CONFIG||{};
+const sb=(window.supabase&&APPCFG.supabaseUrl&&!/TWOJ/i.test(APPCFG.supabaseUrl+APPCFG.supabaseAnonKey))?window.supabase.createClient(APPCFG.supabaseUrl,APPCFG.supabaseAnonKey):null;
+function mkDb(){const snap=rows=>({docs:rows.map(r=>({id:r.id,data:()=>r.data})),metadata:{fromCache:false}}),chans={};
+ const watch=(key,table,filter,fn)=>{try{chans[key]&&sb.removeChannel(chans[key])}catch{}let t=null;chans[key]=sb.channel(key).on('postgres_changes',{event:'*',schema:'public',table,...(filter?{filter}:{})},()=>{clearTimeout(t);t=setTimeout(fn,150)}).subscribe()};
+ return{collection(c){return{onSnapshot(cb,err){const load=async()=>{const {data,error}=await sb.from(c).select('id,data');if(error){err&&err(error);return}cb(snap(data||[]))};load();watch('c-'+c,c,null,load);return()=>{}}}},
+  doc(p){const [c,id]=p.split('/');return{
+   async set(v){const {error}=await sb.from(c).upsert({id,data:v});if(error)throw error},
+   async update(v){const {data:r,error:e}=await sb.from(c).select('data').eq('id',id).single();if(e)throw e;const {error}=await sb.from(c).update({data:{...r.data,...v}}).eq('id',id);if(error)throw error},
+   async delete(){const {error}=await sb.from(c).delete().eq('id',id);if(error)throw error},
+   onSnapshot(cb,err){const load=async()=>{const {data,error}=await sb.from(c).select('data').eq('id',id).maybeSingle();if(error){err&&err(error);return}cb({exists:!!data,data:()=>data&&data.data})};load();watch('d-'+p,c,'id=eq.'+id,load);return()=>{}}}}}}
+async function loadProjects(){const {data,error}=await sb.from('projects').select('id,position,name').order('position');
+ if(!error&&data&&data.length){const a=[];data.forEach(p=>{a[p.id]=p.name});cfg.apps=Array.from(a,(x,i)=>x||('Tool '+(i+1)))}
+ projDetails={};if(isEditor){const {data:d}=await sb.from('project_details').select('*');(d||[]).forEach(r=>{projDetails[r.id]=r})}
+ render()}
+function renderCard(){const el=$('pcard'),id=+fApp;if(view!=='t'||fApp==='all'||!(id>=0)||!isEditor){el.hidden=true;return}
+ const d=projDetails[id]||{},row=(k,v)=>v?`<div><dt>${esc(k)}</dt><dd>${/^https:\/\//.test(v)?`<a href="${esc(v)}" target="_blank" rel="noopener">${esc(v)}</a>`:esc(v)}</dd></div>`:'';
+ const rows=[row('Adres aplikacji',d.url),row('Repozytorium',d.repo),row('Baza danych',d.db),row('Hosting',d.hosting)].join('');
+ el.hidden=false;el.innerHTML=`<div class="pc"><div class="pch"><h2>${esc(appName(id))}</h2><button type="button" id="pEdit">Edytuj kartę</button></div>${rows?`<dl class="pdl">${rows}</dl>`:'<p class="hint">Brak danych — dodaj adres aplikacji, repozytorium, bazę danych i hosting.</p>'}${d.notes?'<p class="pn"></p>':''}</div>`;
+ if(d.notes)el.querySelector('.pn').textContent=d.notes;$('pEdit').onclick=()=>openProj(id)}
+function openProj(id){projCur=id;const d=projDetails[id]||{};$('pHd').textContent='Karta: '+appName(id);$('pU').value=d.url||'';$('pR').value=d.repo||'';$('pD').value=d.db||'';$('pH').value=d.hosting||'';$('pN').value=d.notes||'';$('dP').showModal()}
+$('pSave').addEventListener('click',async()=>{const row={id:projCur,url:$('pU').value.trim(),repo:$('pR').value.trim(),db:$('pD').value.trim(),hosting:$('pH').value.trim(),notes:$('pN').value.trim()};
+ const b=$('pSave');b.disabled=true;const {error}=await sb.from('project_details').upsert(row);b.disabled=false;
+ if(error){toast('Nie zapisano karty: '+error.message);return}projDetails[projCur]=row;$('dP').close();toast('Karta zapisana');render()});
+function subscribeAll(){
+ db.collection('tasks').onSnapshot(s=>{tasks=s.docs.map(d=>({...d.data(),id:d.id}));ready=true;if(!hashDone){hashDone=true;setTimeout(openFromHash,0)}render()},e=>{$('sync').textContent='Błąd bazy: '+(e&&e.message||e)});
+ db.collection('comments').onSnapshot(s=>{comments=s.docs.map(d=>({...d.data(),id:d.id}));render();if($('dE').open)drawComments()},()=>{});
+ if(isEditor){db.collection('costs').onSnapshot(s=>{costs=s.docs.map(d=>({...d.data(),id:d.id}));render()},()=>{});
+  db.doc('config/main').onSnapshot(s=>{if(s.exists){const d=s.data();delete d.apps;cfg={...cfg,...d}}cfgLoaded=true;render()},()=>{cfgLoaded=true})}
+ else{costs=[];cfgLoaded=true}
+ if(!projWatch){projWatch=true;sb.channel('c-projects').on('postgres_changes',{event:'*',schema:'public',table:'projects'},()=>loadProjects()).subscribe()}}
+async function refreshAuth(){const {data:{session}}=await sb.auth.getSession();const email=session&&session.user&&session.user.email||null;
+ isEditor=false;me=email?{email,name:email.split('@')[0]}:null;
+ if(email){const {data:ok}=await sb.rpc('is_editor');isEditor=!!ok;
+  if(isEditor){const {data:ed}=await sb.from('editors').select('email,name');const r=(ed||[]).find(x=>x.email.toLowerCase()===email.toLowerCase());if(r)me.name=r.name}}
+ ro=!isEditor;for(const id of ['bNew','bRep','bH','bK','bMail','bSet'])$(id).disabled=ro;
+ $('bAuth').textContent=email?'Wyloguj':'Zaloguj';
+ $('sync').textContent=!email?'Tylko podgląd — zaloguj się, żeby edytować i odklikiwać.':isEditor?`Zalogowany: ${me.name}`:`${email} nie ma uprawnień do edycji — poproś Darka o dodanie.`;
+ subscribeAll();loadProjects()}
+$('bAuth').addEventListener('click',async()=>{if(!sb)return;if(me){await sb.auth.signOut();toast('Wylogowano');return}$('lMsg').textContent='';$('dL').showModal();$('lE').focus()});
+$('lSend').addEventListener('click',async()=>{const em=$('lE').value.trim();if(!/^\S+@\S+\.\S+$/.test(em)){$('lMsg').textContent='Wpisz poprawny adres e-mail.';return}
+ const b=$('lSend');b.disabled=true;$('lMsg').textContent='Wysyłam…';
+ const {error}=await sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.origin+location.pathname}});b.disabled=false;
+ $('lMsg').textContent=error?'Nie udało się wysłać linku: '+error.message:`Wysłaliśmy link logowania na ${em}. Otwórz maila i kliknij link — wrócisz tu zalogowany.`});
+$('lE').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('lSend').click()}});
+
+// --- boot
+for(const id of ['bNew','bRep','bH','bK','bMail','bSet'])$(id).disabled=true;
+render();
+if(!sb){ready=true;cfgLoaded=true;$('sync').textContent='Brak połączenia z bazą — uzupełnij config.js (instrukcja w README).';render()}
+else{db=mkDb();sb.auth.onAuthStateChange(ev=>{if(ev==='INITIAL_SESSION'||ev==='SIGNED_IN'||ev==='SIGNED_OUT')setTimeout(refreshAuth,0)})}
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

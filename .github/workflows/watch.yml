@@ -1,0 +1,28 @@
+name: Zamknięte zadania — awans priorytetów i mail
+
+on:
+  schedule:
+    - cron: '5 8-19 * * *'  # co godzinę 9:05–20:05 czasu polskiego zimą
+  workflow_dispatch: {}
+
+concurrency:
+  group: watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - run: node scripts/watch.mjs
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          CODER_EMAIL: ${{ vars.CODER_EMAIL }}
+          APP_URL: ${{ vars.APP_URL }}
