@@ -2,13 +2,24 @@
 import { createClient } from '@supabase/supabase-js';
 import nodemailer from 'nodemailer';
 
+import { readFileSync } from 'node:fs';
+
 export const env = (k, d = '') => process.env[k] || d;
-export const APP_URL = () => env('APP_URL').replace(/#.*$/, '');
+// Ustawienia z config.js (adres bazy, klucz publiczny, adres strony) — sekrety GitHuba mają pierwszeństwo.
+const fileCfg = (() => {
+  try {
+    const t = readFileSync(new URL('../config.js', import.meta.url), 'utf8');
+    const g = k => (t.match(new RegExp(k + "\\s*:\\s*'([^']*)'")) || [])[1] || '';
+    return { url: g('supabaseUrl'), key: g('supabaseAnonKey'), appUrl: g('appUrl') };
+  } catch { return {}; }
+})();
+export const APP_URL = () => env('APP_URL', fileCfg.appUrl || '').replace(/#.*$/, '');
 let _sb = null;
 export function db() {
   if (!_sb) {
-    if (!env('SUPABASE_URL') || !env('SUPABASE_SERVICE_ROLE_KEY')) throw new Error('Brak SUPABASE_URL lub SUPABASE_SERVICE_ROLE_KEY w sekretach GitHuba.');
-    _sb = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
+    const url = env('SUPABASE_URL', fileCfg.url), key = env('SUPABASE_SERVICE_ROLE_KEY', fileCfg.key);
+    if (!url || !key || /TWOJ/.test(url + key)) throw new Error('Brak adresu lub klucza bazy: uzupełnij config.js albo sekrety SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY.');
+    _sb = createClient(url, key, { auth: { persistSession: false } });
   }
   return _sb;
 }

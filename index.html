@@ -210,7 +210,7 @@ dialog::backdrop{background:#0b1020a8}
       <div class="add"><input id="eDodNew" placeholder="np. Kolumna Data jest w każdym eksporcie"><button id="eDodAdd" type="button">Dodaj</button></div>
     </div>
     <div id="cmBox"><label>Komentarze <span id="cmN"></span></label><ul id="cmList"></ul>
-      <div class="cmAdd" id="cmAdd"><textarea id="cmText" rows="2" placeholder="Napisz komentarz: pytanie, uwaga, link…"></textarea><button id="cmSend" type="button">Dodaj komentarz</button></div>
+      <div class="cmAdd" id="cmAdd"><input id="cmName" placeholder="Twoje imię (podpis komentarza)" autocomplete="name"><textarea id="cmText" rows="2" placeholder="Napisz komentarz: pytanie, uwaga, link…"></textarea><button id="cmSend" type="button">Dodaj komentarz</button></div>
       <p class="hint" id="cmHint"></p></div>
   </div>
   <div class="df"><button id="eDel" type="button">Usuń</button><span class="sp"></span><button id="eSend" type="button">Wyślij koderowi</button><button class="pri" id="eSave" type="button">Zapisz</button></div>
@@ -560,13 +560,14 @@ let comments=[],uapi=null,myId=null,amOwner=false;
 function cmFor(id){return comments.filter(c=>c.task===id).sort((a,b)=>(a.at||0)-(b.at||0))}
 async function drawComments(){const id=cur,L=id?cmFor(id):[];
  $('cmN').textContent=L.length?`(${L.length})`:'';
- $('cmAdd').hidden=ro||!id||!db;
+ $('cmAdd').hidden=ro||!id||!db;if(!$('cmName').value){let nm=me?.name||'';try{nm=localStorage.getItem('myName')||nm}catch{}$('cmName').value=nm}$('cmName').hidden=!!(me&&me.email);
  $('cmHint').textContent=!id?'Zapisz zadanie, żeby dodać komentarz.':(ro||!db)?'Żeby komentować, zaloguj się (przycisk Zaloguj na górze).':'';
  $('cmList').innerHTML=L.map(c=>`<li><div class="cmh"><b data-u="${esc(c.by||'')}"></b><span>${esc(new Date(c.at||0).toLocaleString('pl-PL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</span>${!ro&&db?`<button type="button" data-cdel="${esc(c.id)}">Usuń</button>`:''}</div><div class="cmt"></div></li>`).join('');
  $('cmList').querySelectorAll('.cmt').forEach((el,i)=>el.textContent=L[i].text||'');
  $('cmList').querySelectorAll('[data-u]').forEach((el,i)=>el.textContent=L[i].byName||'Komentarz')}
 $('cmSend').addEventListener('click',async()=>{const tx=$('cmText').value.trim();if(!tx||!cur||!db)return;const b=$('cmSend');b.disabled=true;
- try{await db.doc('comments/'+uid()).set({task:cur,text:tx.slice(0,4000),at:Date.now(),by:me?.email||null,byName:me?.name||''});$('cmText').value='';toast('Dodano komentarz')}
+ const nm=($('cmName').value.trim()||me?.name||'').slice(0,60);try{localStorage.setItem('myName',nm)}catch{}if(me)me.name=nm||me.name;
+ try{await db.doc('comments/'+uid()).set({task:cur,text:tx.slice(0,4000),at:Date.now(),by:me?.email||null,byName:nm});$('cmText').value='';toast('Dodano komentarz')}
  catch(e){toast('Nie dodano komentarza: '+(e.message||e.code||e))}finally{b.disabled=false}});
 $('cmText').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('cmSend').click()}});
 $('cmList').addEventListener('click',async e=>{const b=e.target.closest('[data-cdel]');if(!b||!db)return;
@@ -609,9 +610,11 @@ async function refreshAuth(){const {data:{session}}=await sb.auth.getSession();c
  isEditor=false;me=email?{email,name:email.split('@')[0]}:null;
  if(email){const {data:ok}=await sb.rpc('is_editor');isEditor=!!ok;
   if(isEditor){const {data:ed}=await sb.from('editors').select('email,name');const r=(ed||[]).find(x=>x.email.toLowerCase()===email.toLowerCase());if(r)me.name=r.name}}
+ const open=!!APPCFG.openAccess;
+ if(open&&!isEditor){isEditor=true;let nm='';try{nm=localStorage.getItem('myName')||''}catch{}me={email:null,name:nm}}
  ro=!isEditor;for(const id of ['bNew','bRep','bH','bK','bMail','bSet'])$(id).disabled=ro;
- $('bAuth').textContent=email?'Wyloguj':'Zaloguj';
- $('sync').textContent=!email?'Tylko podgląd — zaloguj się, żeby edytować i odklikiwać.':isEditor?`Zalogowany: ${me.name}`:`${email} nie ma uprawnień do edycji — poproś Darka o dodanie.`;
+ $('bAuth').textContent=email?'Wyloguj':'Zaloguj';$('bAuth').hidden=open&&!email;
+ $('sync').textContent=(open&&!email)?'Edycja bez logowania — każdy z linkiem może zmieniać zadania.':!email?'Tylko podgląd — zaloguj się, żeby edytować i odklikiwać.':isEditor?`Zalogowany: ${me.name}`:`${email} nie ma uprawnień do edycji — poproś Darka o dodanie.`;
  subscribeAll();loadProjects()}
 $('bAuth').addEventListener('click',async()=>{if(!sb)return;if(me){await sb.auth.signOut();toast('Wylogowano');return}$('lMsg').textContent='';$('dL').showModal();$('lE').focus()});
 $('lSend').addEventListener('click',async()=>{const em=$('lE').value.trim();if(!/^\S+@\S+\.\S+$/.test(em)){$('lMsg').textContent='Wpisz poprawny adres e-mail.';return}

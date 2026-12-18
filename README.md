@@ -3,7 +3,7 @@
 Samodzielna aplikacja do zgłaszania poprawek do tooli (AI Tracker, Price Tracker, PlanMaster PlayBook, Digital Monitoring), z kartami projektów, komentarzami, archiwum, godzinami i kosztami oraz automatycznymi mailami do kodera.
 
 - **Adres:** GitHub Pages (np. `https://TWOJ-LOGIN.github.io/poprawki/`), działa w każdej przeglądarce, bez konta Claude.
-- **Baza i logowanie:** Supabase (Postgres). Każdy z linkiem widzi zadania i komentarze; edytować, odklikiwać i komentować mogą tylko osoby z tabeli `editors` (logowanie linkiem z maila). Koszty, ustawienia i karty tooli widzą tylko edytorzy.
+- **Baza:** Supabase (Postgres). Teraz działa **bez logowania** (`openAccess: true` w `config.js` + `supabase/open-access.sql`): każdy z linkiem może edytować. Żeby wrócić do logowania linkiem z maila tylko dla osób z tabeli `editors`: uruchom `supabase/close-access.sql` i ustaw `openAccess: false`.
 - **Automaty:** GitHub Actions — poranny mail do kodera i co godzinę sprawdzanie zamkniętych zadań (awans priorytetów + mail).
 
 | Plik | Co robi |
@@ -35,13 +35,10 @@ Samodzielna aplikacja do zgłaszania poprawek do tooli (AI Tracker, Price Tracke
 
 ### 3. Automaty (maile do kodera)
 1. Na koncie Google włącz weryfikację dwuetapową, potem [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) → utwórz hasło aplikacji „Poprawki”.
-2. Repo → **Settings → Secrets and variables → Actions**:
-   - zakładka *Secrets* → *New repository secret*:
-     - `SUPABASE_URL` — Project URL z Supabase
-     - `SUPABASE_SERVICE_ROLE_KEY` — klucz **service_role** (Supabase → Project Settings → API). Jest tajny: wpisuj go tylko tutaj, nigdy do `config.js`.
-     - `GMAIL_USER` — Twój Gmail, z którego idą maile
-     - `GMAIL_APP_PASSWORD` — hasło aplikacji z kroku 1
-   - zakładka *Variables*: `APP_URL` = adres aplikacji z GitHub Pages (opcjonalnie `CODER_EMAIL`, jeśli inny niż w Ustawieniach aplikacji).
+2. Repo → **Settings → Secrets and variables → Actions** → zakładka *Secrets* → *New repository secret*:
+   - `GMAIL_USER` — Twój Gmail, z którego idą maile
+   - `GMAIL_APP_PASSWORD` — hasło aplikacji z kroku 1
+   Adres bazy, klucz i adres strony automaty biorą z `config.js`. (Gdy wrócisz do logowania — `close-access.sql` — dodaj też `SUPABASE_URL` i tajny `SUPABASE_SERVICE_ROLE_KEY`.)
 3. **Actions** → włącz workflowy → *Poranny mail do kodera* → **Run workflow**, żeby sprawdzić, że mail dochodzi.
 
 ### 4. Przełączenie
