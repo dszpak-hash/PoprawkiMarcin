@@ -1,8 +1,10 @@
 name: Zamknięte zadania — awans priorytetów i mail
 
 on:
-  schedule:
-    - cron: '5 8-19 * * *'  # co godzinę 9:05–20:05 czasu polskiego zimą
+  # Harmonogram wyłączony: maile wysyła teraz Claude (zadanie zaplanowane w Claude, przez Gmail).
+  # Żeby przenieść je tutaj: dodaj sekrety GMAIL_USER i GMAIL_APP_PASSWORD i odkomentuj dwie linie poniżej.
+  # schedule:
+  #   - cron: '5 8-19 * * *'  # co godzinę 9:05–20:05 czasu polskiego zimą
   workflow_dispatch: {}
 
 concurrency:

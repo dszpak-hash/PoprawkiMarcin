@@ -1,8 +1,10 @@
 name: Poranny mail do kodera
 
 on:
-  schedule:
-    - cron: '47 6 * * *'   # 7:47 czasu polskiego zimą (8:47 latem) — GitHub liczy w UTC
+  # Harmonogram wyłączony: maile wysyła teraz Claude (zadanie zaplanowane w Claude, przez Gmail).
+  # Żeby przenieść je tutaj: dodaj sekrety GMAIL_USER i GMAIL_APP_PASSWORD i odkomentuj dwie linie poniżej.
+  # schedule:
+  #   - cron: '47 6 * * *'   # 7:47 czasu polskiego zimą (8:47 latem) — GitHub liczy w UTC
   workflow_dispatch: {}     # ręczne uruchomienie: zakładka Actions → Run workflow
 
 jobs:
