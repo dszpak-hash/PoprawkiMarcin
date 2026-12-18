@@ -124,6 +124,12 @@ dialog::backdrop{background:#0b1020a8}
 .cmh button{margin-left:auto;min-height:32px;border:0;background:transparent;font-size:13px;color:var(--mute);padding:0 6px}
 .cmt{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}
 .cmAdd{display:flex;flex-direction:column;gap:8px}.cmAdd button{align-self:flex-start}
+.cmh .cma{margin-left:auto;display:flex;gap:2px}.cmh .cma button{margin-left:0}
+.cmh button.rp{color:var(--pri);font-weight:700}
+.cmRep{list-style:none;margin:10px 0 0;padding:0 0 0 12px;border-left:3px solid var(--line);display:flex;flex-direction:column;gap:8px}
+#cmList .cmRep li{background:var(--sf);padding:8px 10px}
+.cmRF{margin-top:10px;display:flex;flex-direction:column;gap:8px}.cmRF textarea{width:100%}
+.cmRF .row{display:flex;gap:8px;flex-wrap:wrap}.cmRF .row button{min-height:40px}
 .cmc{font-size:12px;color:var(--mute);flex:none;font-variant-numeric:tabular-nums}
 #toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;max-width:calc(100vw - 32px);z-index:20}
 #toast.on{opacity:1}
@@ -558,26 +564,41 @@ addEventListener('claude:export',e=>{const m=$('cM').value||ym();e.detail.setRow
 let hashDone=false;
 function openFromHash(){const m=/^#t-([A-Za-z0-9-]+)$/.exec(location.hash);if(!m||!ready)return;const id=m[1];if(!tasks.some(t=>t.id===id))return;if(view!=='t')setView('t');if(!$('dE').open)openEd(id)}
 addEventListener('hashchange',openFromHash);
-$('dE').addEventListener('close',()=>{if(/^#t-/.test(location.hash)){try{history.replaceState(null,'',location.pathname+location.search)}catch{}}});
+$('dE').addEventListener('close',()=>{replyTo=null;replyDraft='';if(/^#t-/.test(location.hash)){try{history.replaceState(null,'',location.pathname+location.search)}catch{}}});
 
 // --- komentarze
 let comments=[],uapi=null,myId=null,amOwner=false;
 function cmFor(id){return comments.filter(c=>c.task===id).sort((a,b)=>(a.at||0)-(b.at||0))}
-async function drawComments(){const id=cur,L=id?cmFor(id):[];
+let replyTo=null,replyDraft='';
+function cmTime(c){return new Date(c.at||0).toLocaleString('pl-PL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
+async function drawComments(){const id=cur,L=id?cmFor(id):[],hadFocus=document.activeElement?.classList?.contains('rtx');
  $('cmN').textContent=L.length?`(${L.length})`:'';
  $('cmAdd').hidden=ro||!id||!db;if(!$('cmName').value){let nm=me?.name||'';try{nm=localStorage.getItem('myName')||nm}catch{}$('cmName').value=nm}$('cmName').hidden=!!(me&&me.email);
  $('cmHint').textContent=!id?'Zapisz zadanie, żeby dodać komentarz.':(ro||!db)?'Żeby komentować, zaloguj się (przycisk Zaloguj na górze).':'';
- $('cmList').innerHTML=L.map(c=>`<li><div class="cmh"><b data-u="${esc(c.by||'')}"></b><span>${esc(new Date(c.at||0).toLocaleString('pl-PL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</span>${!ro&&db?`<button type="button" data-cdel="${esc(c.id)}">Usuń</button>`:''}</div><div class="cmt"></div></li>`).join('');
- $('cmList').querySelectorAll('.cmt').forEach((el,i)=>el.textContent=L[i].text||'');
- $('cmList').querySelectorAll('[data-u]').forEach((el,i)=>el.textContent=L[i].byName||'Komentarz')}
+ const ids=new Set(L.map(c=>c.id)),tops=L.filter(c=>!c.parent||!ids.has(c.parent)),can=!ro&&!!db;
+ if(replyTo&&!tops.some(t=>t.id===replyTo)){replyTo=null;replyDraft=''}
+ const one=(c,top)=>`<li data-cid="${esc(c.id)}"><div class="cmh"><b class="nm"></b><span>${esc(cmTime(c))}</span>${can?`<span class="cma"><button type="button" class="rp" data-crep="${esc(top.id)}" data-who="${esc(c.id)}">Odpowiedz</button><button type="button" data-cdel="${esc(c.id)}">Usuń</button></span>`:''}</div><div class="cmt"></div>`;
+ $('cmList').innerHTML=tops.map(t=>{const R=L.filter(c=>c.parent===t.id);
+  return one(t,t)+(R.length?`<ul class="cmRep">${R.map(r=>one(r,t)+'</li>').join('')}</ul>`:'')+(can&&replyTo===t.id?`<div class="cmRF"><textarea rows="2" class="rtx" placeholder="Twoja odpowiedź…"></textarea><div class="row"><button type="button" class="pri rsend">Wyślij odpowiedź</button><button type="button" class="rcancel">Anuluj</button></div></div>`:'')+'</li>'}).join('');
+ $('cmList').querySelectorAll('li[data-cid]').forEach(li=>{const c=L.find(x=>x.id===li.dataset.cid);if(!c)return;li.querySelector(':scope>.cmh .nm').textContent=c.byName||'Komentarz';li.querySelector(':scope>.cmt').textContent=c.text||''});
+ const rt=$('cmList').querySelector('.rtx');if(rt){rt.value=replyDraft;if(hadFocus){rt.focus();rt.setSelectionRange(rt.value.length,rt.value.length)}rt.addEventListener('input',()=>{replyDraft=rt.value});rt.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('cmList').querySelector('.rsend').click()}})}}
+function cmName(){const nm=($('cmName').value.trim()||me?.name||'').slice(0,60);try{localStorage.setItem('myName',nm)}catch{}if(me)me.name=nm||me.name;return nm}
 $('cmSend').addEventListener('click',async()=>{const tx=$('cmText').value.trim();if(!tx||!cur||!db)return;const b=$('cmSend');b.disabled=true;
- const nm=($('cmName').value.trim()||me?.name||'').slice(0,60);try{localStorage.setItem('myName',nm)}catch{}if(me)me.name=nm||me.name;
+ const nm=cmName();
  try{await db.doc('comments/'+uid()).set({task:cur,text:tx.slice(0,4000),at:Date.now(),by:me?.email||null,byName:nm});$('cmText').value='';toast('Dodano komentarz')}
  catch(e){toast('Nie dodano komentarza: '+(e.message||e.code||e))}finally{b.disabled=false}});
 $('cmText').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('cmSend').click()}});
-$('cmList').addEventListener('click',async e=>{const b=e.target.closest('[data-cdel]');if(!b||!db)return;
+$('cmList').addEventListener('click',async e=>{
+ const rp=e.target.closest('[data-crep]');if(rp){const who=cmFor(cur).find(c=>c.id===rp.dataset.who);replyTo=rp.dataset.crep;
+  replyDraft=who&&who.id!==replyTo&&who.byName&&!replyDraft?'@'+who.byName+' ':replyDraft;drawComments();const t=$('cmList').querySelector('.rtx');if(t){t.focus();t.setSelectionRange(t.value.length,t.value.length)}return}
+ if(e.target.closest('.rcancel')){replyTo=null;replyDraft='';drawComments();return}
+ const sd=e.target.closest('.rsend');if(sd){const tx=($('cmList').querySelector('.rtx')?.value||'').trim();if(!tx||!cur||!db||!replyTo)return;sd.disabled=true;
+  try{await db.doc('comments/'+uid()).set({task:cur,parent:replyTo,text:tx.slice(0,4000),at:Date.now(),by:me?.email||null,byName:cmName()});replyTo=null;replyDraft='';toast('Odpowiedź dodana');drawComments()}
+  catch(err){sd.disabled=false;toast('Nie dodano odpowiedzi: '+(err.message||err.code||err))}return}
+ const b=e.target.closest('[data-cdel]');if(!b||!db)return;
  if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Na pewno?';setTimeout(()=>{b.dataset.arm='';b.textContent='Usuń'},3000);return}
- try{await db.doc('comments/'+b.dataset.cdel).delete();toast('Usunięto komentarz')}catch(e){toast('Nie usunięto: '+(e.message||e.code||e))}});
+ const kids=cmFor(cur).filter(c=>c.parent===b.dataset.cdel);
+ try{await db.doc('comments/'+b.dataset.cdel).delete();for(const k of kids){try{await db.doc('comments/'+k.id).delete()}catch{}}toast(kids.length?'Usunięto wątek':'Usunięto komentarz')}catch(e){toast('Nie usunięto: '+(e.message||e.code||e))}});
 
 // --- Supabase: baza, logowanie, karty tooli
 let ro=true,me=null,isEditor=false,projDetails={},projCur=null,projWatch=false;
