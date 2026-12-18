@@ -124,6 +124,7 @@ dialog::backdrop{background:#0b1020a8}
 .cmh button{margin-left:auto;min-height:32px;border:0;background:transparent;font-size:13px;color:var(--mute);padding:0 6px}
 .cmt{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}
 .cmAdd{display:flex;flex-direction:column;gap:8px}.cmAdd button{align-self:flex-start}
+#cmWho{display:flex;align-items:center;gap:10px;margin:0 0 10px}#cmWho label{margin:0;white-space:nowrap;font-size:13px;color:var(--mute)}#cmWho input{flex:1;min-width:0}
 .cmh .cma{margin-left:auto;display:flex;gap:2px}.cmh .cma button{margin-left:0}
 .cmh button.rp{color:var(--pri);font-weight:700}
 .cmRep{list-style:none;margin:10px 0 0;padding:0 0 0 12px;border-left:3px solid var(--line);display:flex;flex-direction:column;gap:8px}
@@ -215,8 +216,8 @@ dialog::backdrop{background:#0b1020a8}
       <ul id="eDod"></ul>
       <div class="add"><input id="eDodNew" placeholder="np. Kolumna Data jest w każdym eksporcie"><button id="eDodAdd" type="button">Dodaj</button></div>
     </div>
-    <div id="cmBox"><label>Komentarze <span id="cmN"></span></label><ul id="cmList"></ul>
-      <div class="cmAdd" id="cmAdd"><input id="cmName" placeholder="Twoje imię (podpis komentarza)" autocomplete="name"><textarea id="cmText" rows="2" placeholder="Napisz komentarz: pytanie, uwaga, link…"></textarea><button id="cmSend" type="button">Dodaj komentarz</button></div>
+    <div id="cmBox"><label>Komentarze <span id="cmN"></span></label><div class="cmWho" id="cmWho"><label for="cmName">Piszesz jako</label><input id="cmName" placeholder="Twoje imię, np. Darek albo Marcin" autocomplete="name"></div><ul id="cmList"></ul>
+      <div class="cmAdd" id="cmAdd"><textarea id="cmText" rows="2" placeholder="Napisz komentarz: pytanie, uwaga, link…"></textarea><button id="cmSend" type="button">Dodaj komentarz</button></div>
       <p class="hint" id="cmHint"></p></div>
   </div>
   <div class="df"><button id="eDel" type="button">Usuń</button><span class="sp"></span><button id="eSend" type="button">Wyślij koderowi</button><button class="pri" id="eSave" type="button">Zapisz</button></div>
@@ -573,7 +574,7 @@ let replyTo=null,replyDraft='';
 function cmTime(c){return new Date(c.at||0).toLocaleString('pl-PL',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}
 async function drawComments(){const id=cur,L=id?cmFor(id):[],hadFocus=document.activeElement?.classList?.contains('rtx');
  $('cmN').textContent=L.length?`(${L.length})`:'';
- $('cmAdd').hidden=ro||!id||!db;if(!$('cmName').value){let nm=me?.name||'';try{nm=localStorage.getItem('myName')||nm}catch{}$('cmName').value=nm}$('cmName').hidden=!!(me&&me.email);
+ $('cmAdd').hidden=ro||!id||!db;if(!$('cmName').value){let nm=me?.name||'';try{nm=localStorage.getItem('myName')||nm}catch{}$('cmName').value=nm}$('cmWho').hidden=!!(me&&me.email)||ro||!id||!db;
  $('cmHint').textContent=!id?'Zapisz zadanie, żeby dodać komentarz.':(ro||!db)?'Żeby komentować, zaloguj się (przycisk Zaloguj na górze).':'';
  const ids=new Set(L.map(c=>c.id)),tops=L.filter(c=>!c.parent||!ids.has(c.parent)),can=!ro&&!!db;
  if(replyTo&&!tops.some(t=>t.id===replyTo)){replyTo=null;replyDraft=''}
@@ -598,7 +599,7 @@ $('cmList').addEventListener('click',async e=>{
  const b=e.target.closest('[data-cdel]');if(!b||!db)return;
  if(b.dataset.arm!=='1'){b.dataset.arm='1';b.textContent='Na pewno?';setTimeout(()=>{b.dataset.arm='';b.textContent='Usuń'},3000);return}
  const kids=cmFor(cur).filter(c=>c.parent===b.dataset.cdel);
- try{await db.doc('comments/'+b.dataset.cdel).delete();for(const k of kids){try{await db.doc('comments/'+k.id).delete()}catch{}}toast(kids.length?'Usunięto wątek':'Usunięto komentarz')}catch(e){toast('Nie usunięto: '+(e.message||e.code||e))}});
+ try{for(const k of kids){try{await db.doc('comments/'+k.id).delete()}catch{}}await db.doc('comments/'+b.dataset.cdel).delete();toast(kids.length?'Usunięto wątek':'Usunięto komentarz')}catch(e){toast('Nie usunięto: '+(e.message||e.code||e))}});
 
 // --- Supabase: baza, logowanie, karty tooli
 let ro=true,me=null,isEditor=false,projDetails={},projCur=null,projWatch=false;
@@ -606,7 +607,7 @@ const APPCFG=window.APP_CONFIG||{};
 const sb=(window.supabase&&APPCFG.supabaseUrl&&!/TWOJ/i.test(APPCFG.supabaseUrl+APPCFG.supabaseAnonKey))?window.supabase.createClient(APPCFG.supabaseUrl,APPCFG.supabaseAnonKey):null;
 function mkDb(){const snap=rows=>({docs:rows.map(r=>({id:r.id,data:()=>r.data})),metadata:{fromCache:false}}),chans={},loaders={},refresh=c=>{try{loaders[c]&&loaders[c]()}catch{}};
  const watch=(key,table,filter,fn)=>{try{chans[key]&&sb.removeChannel(chans[key])}catch{}let t=null;chans[key]=sb.channel(key).on('postgres_changes',{event:'*',schema:'public',table,...(filter?{filter}:{})},()=>{clearTimeout(t);t=setTimeout(fn,150)}).subscribe()};
- return{collection(c){return{onSnapshot(cb,err){const load=async()=>{const {data,error}=await sb.from(c).select('id,data');if(error){err&&err(error);return}cb(snap(data||[]))};loaders[c]=load;load();watch('c-'+c,c,null,load);return()=>{}}}},
+ return{collection(c){return{onSnapshot(cb,err){let seq=0;const load=async()=>{const my=++seq;const {data,error}=await sb.from(c).select('id,data');if(my!==seq)return;if(error){err&&err(error);return}cb(snap(data||[]))};loaders[c]=load;load();watch('c-'+c,c,null,load);return()=>{}}}},
   doc(p){const [c,id]=p.split('/');return{
    async set(v){const {error}=await sb.from(c).upsert({id,data:v});if(error)throw error;refresh(c)},
    async update(v){const {data:r,error:e}=await sb.from(c).select('data').eq('id',id).single();if(e)throw e;const {error}=await sb.from(c).update({data:{...r.data,...v}}).eq('id',id);if(error)throw error;refresh(c)},
