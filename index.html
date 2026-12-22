@@ -123,6 +123,7 @@ dialog::backdrop{background:#0b1020a8}
 .cmh{display:flex;gap:8px;align-items:baseline;font-size:13px;color:var(--mute);margin-bottom:2px}.cmh b{color:var(--ink);font-size:14px}
 .cmh button{margin-left:auto;min-height:32px;border:0;background:transparent;font-size:13px;color:var(--mute);padding:0 6px}
 .cmt{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}
+.links{margin-top:8px;background:var(--bg);border-radius:12px;padding:10px 12px;font-size:14px}.links b{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}.links ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}.links a{color:var(--pri);overflow-wrap:anywhere}
 .cmAdd{display:flex;flex-direction:column;gap:8px}.cmAdd button{align-self:flex-start}
 #cmWho{display:flex;align-items:center;gap:10px;margin:0 0 10px}#cmWho label{margin:0;white-space:nowrap;font-size:13px;color:var(--mute)}#cmWho input{flex:1;min-width:0}
 .cmh .cma{margin-left:auto;display:flex;gap:2px}.cmh .cma button{margin-left:0}
@@ -210,7 +211,7 @@ dialog::backdrop{background:#0b1020a8}
       <div><label for="eD">Deadline</label><input id="eD" type="date"></div>
       <div><label for="eS">Status</label><select id="eS"><option value="todo">Do zrobienia</option><option value="doing">W toku</option><option value="review">Do weryfikacji</option><option value="hold">Wstrzymane</option><option value="done">Zrobione</option></select></div>
     </div>
-    <div><label for="eDesc">Jak jest teraz / kontekst</label><textarea id="eDesc" rows="3" placeholder="Co nie działa albo czego brakuje, gdzie to widać, linki, kroki do odtworzenia"></textarea></div>
+    <div><label for="eDesc">Jak jest teraz / kontekst</label><textarea id="eDesc" rows="5" placeholder="Co nie działa albo czego brakuje, gdzie to widać, linki, kroki do odtworzenia"></textarea><div id="eLinks" class="links" hidden></div></div>
     <div>
       <label>Co oczekujemy (Definition of Done)</label>
       <ul id="eDod"></ul>
@@ -362,8 +363,13 @@ const chip=(v,n,on,k)=>`<button type="button" role="radio" data-${k}="${esc(v)}"
 function drawChips(){$('eA').innerHTML=[...cfg.apps.map((a,i)=>[i,a]),[-1,'Budżet i ogólne']].map(([i,a])=>chip(i,a,i===edApp,'a')).join('');$('eY').innerHTML=Object.entries(TY).map(([k,n])=>chip(k,n,k===edTy,'y')).join('')}
 function openEd(id){cur=id;const t=id?tasks.find(x=>x.id===id):{title:'',app:fApp==='all'?0:+fApp,type:'zmiana',prio:'P2',due:'',status:'todo',desc:'',dod:[]};if(!t)return;
  edDod=(t.dod||[]).map(x=>({...x}));$('eHd').textContent=id?'Edytuj poprawkę':'Nowa poprawka';
- $('eT').value=t.title||'';edApp=t.app??0;edTy=TY[t.type]?t.type:'zmiana';drawChips();$('eP').value=t.prio||'P2';$('eD').value=t.due||'';$('eS').value=t.status||'todo';$('eDesc').value=t.desc||'';$('eDodNew').value='';
+ $('eT').value=t.title||'';edApp=t.app??0;edTy=TY[t.type]?t.type:'zmiana';drawChips();$('eP').value=t.prio||'P2';$('eD').value=t.due||'';$('eS').value=t.status||'todo';$('eDesc').value=t.desc||'';drawLinks();$('eDodNew').value='';
  $('eDel').hidden=!id;drawDod();$('dE').querySelectorAll('input,textarea,select,.db button').forEach(e=>e.disabled=ro);$('dE').querySelector('.df').hidden=ro;$('eHd').textContent=ro?'Podgląd zadania':$('eHd').textContent;$('dE').showModal();drawComments();if(!id&&!ro)$('eT').focus()}
+function drawLinks(){const el=$('eLinks'),seen=new Set(),out=[];
+ ($('eDesc').value||'').split('\n').forEach(line=>{(line.match(/https?:\/\/[^\s)>\]]+/g)||[]).forEach(u=>{u=u.replace(/[.,;:]+$/,'');if(seen.has(u))return;seen.add(u);
+  let lab=line.slice(0,line.indexOf(u)).replace(/^[\s•\-–]+/,'').replace(/[:\s—–-]+$/,'').trim();if(!lab||lab.length>90)lab=(()=>{try{return new URL(u).hostname}catch{return u}})();out.push([lab,u])})});
+ el.hidden=!out.length;el.innerHTML=out.length?'<b>Materiały i linki</b><ul>'+out.map(([l,u])=>`<li><a href="${esc(u)}" target="_blank" rel="noopener"></a></li>`).join('')+'</ul>':'';
+ el.querySelectorAll('a').forEach((a,i)=>a.textContent=out[i][0])}
 function drawDod(){$('eDod').innerHTML=edDod.map((x,i)=>`<li><input type="checkbox" data-i="${i}" aria-label="Spełnione"${x.ok?' checked':''}><input class="dt" data-i="${i}" value="${esc(x.t)}" aria-label="Kryterium ${i+1}"><button type="button" data-x="${i}" aria-label="Usuń kryterium">×</button></li>`).join('')}
 function nextRef(app){const own=tasks.filter(t=>String(t.app)===String(app)&&/^[A-Z]{2,4}-\d+$/.test(t.ref||''));
  const DEF={'0':'AI','1':'PT','2':'PM','3':'DM','-1':'KS'};let px=DEF[String(app)];
@@ -588,6 +594,7 @@ $('cmSend').addEventListener('click',async()=>{const tx=$('cmText').value.trim()
  const nm=cmName();
  try{await db.doc('comments/'+uid()).set({task:cur,text:tx.slice(0,4000),at:Date.now(),by:me?.email||null,byName:nm});$('cmText').value='';toast('Dodano komentarz')}
  catch(e){toast('Nie dodano komentarza: '+(e.message||e.code||e))}finally{b.disabled=false}});
+$('eDesc').addEventListener('input',drawLinks);
 $('cmText').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('cmSend').click()}});
 $('cmList').addEventListener('click',async e=>{
  const rp=e.target.closest('[data-crep]');if(rp){const who=cmFor(cur).find(c=>c.id===rp.dataset.who);replyTo=rp.dataset.crep;
