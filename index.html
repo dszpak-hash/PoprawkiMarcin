@@ -365,9 +365,11 @@ function openEd(id){cur=id;const t=id?tasks.find(x=>x.id===id):{title:'',app:fAp
  edDod=(t.dod||[]).map(x=>({...x}));$('eHd').textContent=id?'Edytuj poprawkę':'Nowa poprawka';
  $('eT').value=t.title||'';edApp=t.app??0;edTy=TY[t.type]?t.type:'zmiana';drawChips();$('eP').value=t.prio||'P2';$('eD').value=t.due||'';$('eS').value=t.status||'todo';$('eDesc').value=t.desc||'';drawLinks();$('eDodNew').value='';
  $('eDel').hidden=!id;drawDod();$('dE').querySelectorAll('input,textarea,select,.db button').forEach(e=>e.disabled=ro);$('dE').querySelector('.df').hidden=ro;$('eHd').textContent=ro?'Podgląd zadania':$('eHd').textContent;$('dE').showModal();drawComments();if(!id&&!ro)$('eT').focus()}
-function drawLinks(){const el=$('eLinks'),seen=new Set(),out=[];
- ($('eDesc').value||'').split('\n').forEach(line=>{(line.match(/https?:\/\/[^\s)>\]]+/g)||[]).forEach(u=>{u=u.replace(/[.,;:]+$/,'');if(seen.has(u))return;seen.add(u);
-  let lab=line.slice(0,line.indexOf(u)).replace(/^[\s•\-–]+/,'').replace(/[:\s—–-]+$/,'').trim();if(!lab||lab.length>90)lab=(()=>{try{return new URL(u).hostname}catch{return u}})();out.push([lab,u])})});
+function drawLinks(){const el=$('eLinks'),out=[];
+ ($('eDesc').value||'').split('\n').forEach(line=>{(line.match(/https?:\/\/[^\s)>\]]+/g)||[]).forEach(u=>{u=u.replace(/[.,;:]+$/,'');
+  let lab=line.slice(0,line.indexOf(u)).replace(/^[\s•\-–]+/,'').replace(/[:\s—–-]+$/,'').trim();if(lab.length>90)lab='';
+  const ex=out.find(o=>o[1]===u);if(ex){if(lab.length>ex[0].length&&lab.length<=90)ex[0]=lab;return}
+  if(!lab)lab=(()=>{try{return new URL(u).hostname}catch{return u}})();out.push([lab,u])})});
  el.hidden=!out.length;el.innerHTML=out.length?'<b>Materiały i linki</b><ul>'+out.map(([l,u])=>`<li><a href="${esc(u)}" target="_blank" rel="noopener"></a></li>`).join('')+'</ul>':'';
  el.querySelectorAll('a').forEach((a,i)=>a.textContent=out[i][0])}
 function drawDod(){$('eDod').innerHTML=edDod.map((x,i)=>`<li><input type="checkbox" data-i="${i}" aria-label="Spełnione"${x.ok?' checked':''}><input class="dt" data-i="${i}" value="${esc(x.t)}" aria-label="Kryterium ${i+1}"><button type="button" data-x="${i}" aria-label="Usuń kryterium">×</button></li>`).join('')}
